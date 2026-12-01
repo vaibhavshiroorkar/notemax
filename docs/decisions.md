@@ -46,3 +46,7 @@ The choices that shaped Notemax, with the reason for each. Where a later choice 
 
 - **The Android app is the Tauri app** built for Android, since 0.119. From 0.108 to 0.118 it was the website in a Trusted Web Activity, which got every change without a reinstall but felt like a browser tab and kept pages in Chrome's storage. Now pages live in SQLite on the phone, and a new version is a new APK that the app offers.
 - **The desktop app updates itself** from the website, with signed installers.
+- **No background sync on Android (2026-12-02).** The app syncs only while it is open. A test (local branch `spike/background-wake`, emulator, Android API 37) tried waking the app's own JavaScript sync from a WorkManager job, and was dropped:
+  - Verified: a normal periodic job runs, but Android keeps the app's network blocked (`APP_BACKGROUND`), so even a native Kotlin request fails.
+  - Verified: an expedited job lifts that block, and a native request then succeeds. But a `fetch` in the hidden WebView still never finishes, even after `WebView.onResume()`.
+  - Real background sync would mean a second sync engine in Kotlin or Rust, beside the JavaScript one. That cost is not worth it for now.
