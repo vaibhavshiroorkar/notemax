@@ -16,11 +16,18 @@ Unreleased section of [CHANGELOG.md](../CHANGELOG.md) in the same commit.
 ## Open
 
 - **Background sync on Android (spike).** Branch `spike/background-wake`
-  (local only, not pushed). A WorkManager job wakes the app's own sync about
-  every 15 minutes while the process is alive. Not measured yet: needs a phone
-  or emulator left in the background for over 15 minutes, checking whether
-  edits from another device arrive. Decide from that whether to merge, or to
-  build a native sync path instead.
+  (local only). Measured on the emulator (Android API 37), 2026-11-27 and
+  2026-12-02:
+  - Verified: a WorkManager job fires in the background after 15 to 23
+    minutes, the process is alive, and `evaluateJavascript` runs the page's
+    code (`visible=hidden`).
+  - Verified: a `fetch` started by that code never finishes within 30 s.
+    Resuming the WebView for the job (`WebView.onResume()`) did not change it.
+  - Unknown: why. Next checks: whether the renderer process is frozen
+    (`dumpsys activity` freezer state), and whether a fetch made natively
+    in Kotlin from the job succeeds.
+  - If JS cannot do network work in the background, sync has to move into
+    native code (Kotlin or Rust) for background runs.
 - **TeaVM upstream.** teavm.org now serves a different `compiler.wasm` than the
   one in `vendor/teavm/`. Decide whether to test and take the new build. See
   the steps at the top of `scripts/copy-runtimes.mjs`.
