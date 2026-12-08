@@ -1,6 +1,6 @@
 # How Notemax grew
 
-Notemax started from an empty repository on 2026-10-11. Each finished step became a version, tagged `v0.N.0` in git. This page tells the story in phases. The [changelog](../CHANGELOG.md) has every release in full.
+Notemax started from an empty repository on 2026-10-11. Each finished step became a version, tagged `vX.Y.Z` in git. This page tells the story in phases. The [changelog](../CHANGELOG.md) has every release in full.
 
 ## 1. The core (2026-10-11, v0.1 to v0.5)
 
@@ -67,3 +67,19 @@ A long run of releases, many in a single day.
 - **Journal became its own entry under Create, Others.** Its page has Next date and Choose date instead of Add subtopic.
 - Any note can put its newest subtopics on top. A book page can go without a number, anywhere in the book.
 - Sync sends and checks for edits sooner.
+
+## 8. Shared workspaces and faster sync (2026-11-09 to 11-15, v0.111 to v0.118)
+
+- **Drawings inside notes (v0.111):** `/drawing` puts a small Excalidraw board in any page.
+- **Shared workspaces (v0.112):** invite people by email as viewers, editors or admins, or share by link. An encrypted copy is kept on Supabase, so it opens while the owner is offline. A shared workspace can be copied into one of your own (v0.115).
+- **Faster sync (v0.113, v0.117):** an edit reaches other devices in 2 to 3 seconds, down from 8. Versions follow in the background instead of with every edit.
+- Less text in Settings, behind (i) icons (v0.114, v0.116), and a turning ring wherever something takes a moment (v0.115).
+- **Backup to one file and restore (v0.117).**
+- The phone app feels less like a web page (v0.118).
+
+## 9. A real Android app, one release everywhere (2026-11-16 to 11-27, v0.119 to v0.123)
+
+- **The Android app (v0.119)** is built with Tauri like the Windows app and keeps pages in SQLite on the phone.
+- **A front page at notemax.shiroorkar.com (v0.120)** for first-time visitors. Returning visitors and the apps go straight to the app.
+- **The Drive folder is organized by workspace (v0.123).** `pnpm release` now ships Windows, Android and the website together, since they share one sync format. Android gained Share to Notemax and launcher shortcuts.
+- 0.123.0 shipped without its Supabase settings, so sign-in and sync were gone. 0.123.1 fixed it, and every release now checks for them first (see [mistakes.md](mistakes.md)).

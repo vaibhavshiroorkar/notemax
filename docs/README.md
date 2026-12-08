@@ -10,6 +10,8 @@ Start with the overview, then read whichever part you need.
 - [development.md](development.md): running the app, checks, versions and releases.
 - [decisions.md](decisions.md): the choices that shaped Notemax, and why.
 - [plugins.md](plugins.md): writing a plugin.
+- [SECURITY.md](SECURITY.md): what is protected, each risk and its countermeasure, and how to report a problem.
+- [mistakes.md](mistakes.md): what went wrong before, and how to keep it from happening again.
 - [PENDING.md](PENDING.md): open work, decisions and follow-ups.
 
 The [changelog](../CHANGELOG.md) lists every release in detail.

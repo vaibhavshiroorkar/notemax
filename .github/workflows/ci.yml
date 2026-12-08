@@ -5,6 +5,7 @@ on:
     branches: [main]
   pull_request:
 
+# scripts/ci_local.sh runs the same steps before every push. Change both together.
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -19,3 +20,24 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+
+  # Compiles the desktop and Android shell, so a broken Rust change fails here
+  # and not during a release. It checks the Linux build, which shares its code
+  # with Windows apart from a few plugins.
+  desktop:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Tauri's Linux libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+      # tauri::generate_context! needs the web app's folder to exist. The check job builds the real one.
+      - name: Stand in for the built web app
+        run: mkdir -p apps/app/dist && echo '<!doctype html>' > apps/app/dist/index.html
+      - run: cargo check --locked
+        working-directory: apps/desktop/src-tauri

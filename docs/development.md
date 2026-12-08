@@ -8,7 +8,7 @@ You need Node 22 or newer and [pnpm](https://pnpm.io). The desktop app also need
 pnpm install
 pnpm dev             # web app at http://localhost:5173
 pnpm desktop         # desktop app (starts its own dev server on 5173)
-pnpm test            # core package tests
+pnpm test            # core and app tests
 pnpm typecheck
 pnpm build           # production build of the web app
 pnpm desktop:build   # desktop installer
@@ -35,8 +35,10 @@ See [architecture.md](architecture.md) for how the app's code is laid out.
 ## Checks
 
 - `packages/core` has unit tests (Vitest). Add one for every change to core behavior.
+- `apps/app/test/` has unit tests (Vitest with happy-dom) for code that handles outside input: the HTML cleaner, pasted HTML, share links and `notemax://` links. Add one when such code changes.
 - The app is checked in a real browser with Puppeteer scripts, kept outside the repo. Each feature has one, and each run checks the features a change touches.
-- CI runs the typecheck, the tests and the build on every push.
+- CI runs the typecheck, the tests and the build on every push, and `cargo check` on the desktop shell.
+- `scripts/ci_local.sh` runs the same steps locally. Turn on the pre-push hook that calls it once per clone: `git config core.hooksPath .githooks`.
 
 ## Versions
 

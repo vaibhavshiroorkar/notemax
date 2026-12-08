@@ -1,9 +1,13 @@
 # Changelog
 
-Each release is tagged in git as `v0.N.0`.
+Each release is tagged in git as `vX.Y.Z`.
 
 ## Unreleased
 
+- Docs: `docs/SECURITY.md` lists what Notemax protects, each risk with its countermeasure and status, and how to report a problem. `docs/mistakes.md` records past release mistakes and their lessons.
+- Tests: the app has unit tests for the HTML cleaner for community posts, pasted Word and Google Docs HTML, share links and `notemax://` links (`apps/app/test/`).
+- CI also runs `cargo check` on the desktop shell. `scripts/ci_local.sh` runs every CI step locally, and a pre-push hook in `.githooks/` calls it.
+- Docs: history.md covers up to 0.123, decisions.md says when its entries were recorded, and the README's 5,000-note claim names what is actually tested.
 - Build: the Java runtime for code pages (TeaVM) is now kept in `vendor/teavm/` in git and copied in before dev and build. It was downloaded from teavm.org each build, but teavm.org changes its files in place, so CI failed at random. The app ships the same files as before.
 
 ## 0.123.1 (2026-11-27)

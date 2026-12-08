@@ -2,6 +2,8 @@
 
 The choices that shaped Notemax, with the reason for each. Where a later choice replaced an earlier one, both are here.
 
+Entries with no date were written down on 2026-11-09, looking back over the first month. [history.md](history.md) shows the version where each took effect. Every new entry carries the date it was decided.
+
 ## Stack
 
 - **One app for web and desktop.** A Vite and React app runs in the browser and inside a Tauri shell, so every feature is written once. Tauri over Electron for a small installer and a native SQLite store.
@@ -44,7 +46,7 @@ The choices that shaped Notemax, with the reason for each. Where a later choice 
 
 ## Apps
 
-- **The Android app is the Tauri app** built for Android, since 0.119. From 0.108 to 0.118 it was the website in a Trusted Web Activity, which got every change without a reinstall but felt like a browser tab and kept pages in Chrome's storage. Now pages live in SQLite on the phone, and a new version is a new APK that the app offers.
+- **The Android app is the Tauri app (2026-11-16)** built for Android, since 0.119. From 0.108 to 0.118 it was the website in a Trusted Web Activity, which got every change without a reinstall but felt like a browser tab and kept pages in Chrome's storage. Now pages live in SQLite on the phone, and a new version is a new APK that the app offers.
 - **The desktop app updates itself** from the website, with signed installers.
 - **No background sync on Android (2026-12-02).** The app syncs only while it is open. A test (local branch `spike/background-wake`, emulator, Android API 37) tried waking the app's own JavaScript sync from a WorkManager job, and was dropped:
   - Verified: a normal periodic job runs, but Android keeps the app's network blocked (`APP_BACKGROUND`), so even a native Kotlin request fails.

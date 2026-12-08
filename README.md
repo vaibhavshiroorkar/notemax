@@ -27,7 +27,7 @@
 
 - **Local first.** Notes are saved on your device within a fraction of a second. No account needed, and everything works offline. The first start asks whether you want online features at all.
 - **Made for long writing.** Notes become chapters with numbered subtopics inside them, and a book downloads as Word, PDF or EPUB.
-- **Fast with thousands of notes.** Startup, typing and switching pages are tested with 5,000 notes.
+- **Fast with thousands of notes.** Listing the notes and opening one are tested with 5,000 notes.
 - **Yours to keep.** Optional sync goes through your own Google Drive, sealed with a passphrase so Google can't read it. Download everything as plain Markdown at any time.
 
 ## Features
@@ -91,7 +91,7 @@ You need Node 22 or newer and [pnpm](https://pnpm.io). The desktop app also need
 pnpm install
 pnpm dev             # web app at http://localhost:5173
 pnpm desktop         # desktop app
-pnpm test            # tests for the core package
+pnpm test            # core and app tests
 pnpm typecheck
 pnpm build           # production build of the web app
 pnpm desktop:build   # desktop installer
