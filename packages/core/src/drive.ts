@@ -166,6 +166,11 @@ export function createDriveClient(getToken: (force: boolean) => Promise<string>,
     return out;
   }
 
+  // A plain function, not a method using `this`: the app hands these functions around on their own.
+  async function findFolders(): Promise<string[]> {
+    return (await findFiles(`name = ${quote(FOLDER)} and mimeType = ${quote(FOLDER_TYPE)} and trashed = false`, "createdTime")).map((f) => f.id);
+  }
+
   async function scanFolderIndex(rootId: string): Promise<FolderIndex> {
     // Ordered by creation time so every device picks the oldest folder if two ever raced.
     const folders = await findFiles(`mimeType = ${quote(FOLDER_TYPE)} and trashed = false`, "createdTime");
@@ -205,12 +210,10 @@ export function createDriveClient(getToken: (force: boolean) => Promise<string>,
   }
 
   return {
-    async findFolders() {
-      return (await findFiles(`name = ${quote(FOLDER)} and mimeType = ${quote(FOLDER_TYPE)} and trashed = false`, "createdTime")).map((f) => f.id);
-    },
+    findFolders,
 
     async findFolder(create) {
-      const [found] = await this.findFolders();
+      const [found] = await findFolders();
       if (found) return found;
       if (!create) return null;
       const folder = await json<DriveFile>(`${API}/files?fields=id`, {

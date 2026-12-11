@@ -2,6 +2,10 @@
 
 Each release is tagged in git as `vX.Y.Z`.
 
+## 0.123.5 (2026-12-11)
+
+- Fixed: in 0.123.3 and 0.123.4, turning sync on, or opening the sync settings while sync was off, failed with "Cannot read properties of undefined (reading 'findFolders')". The settings stayed on "Looking at your Drive..." with no way forward.
+
 ## 0.123.4 (2026-12-11)
 
 - Fixed: turning sync on, on a device that already had notes, merged in the notes from Drive but the open window kept showing the notes as they were, as if nothing synced, until the app was restarted. Now the window reloads when notes came in. (The website had this change already in 0.123.3 by mistake; Windows and Android get it now.)

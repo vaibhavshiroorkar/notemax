@@ -615,6 +615,16 @@ describe("createDriveClient", () => {
     await expect(remote.changes(cursor)).rejects.toBeInstanceOf(FolderGoneError);
   });
 
+  // The app takes these functions off the client one by one. findFolder once reached
+  // findFolders through `this`, which is undefined then, so turning sync on crashed.
+  it("works with its functions taken off the client", async () => {
+    const api = new FakeGoogleDrive();
+    const { findFolder, findFolders } = createDriveClient(async () => "tok", api.fetch);
+    const made = (await findFolder(true))!;
+    expect(await findFolder(false)).toBe(made);
+    expect(await findFolders()).toEqual([made]);
+  });
+
   it("finds the Notemax folder whose key file matches this device's key, and no other", async () => {
     const api = new FakeGoogleDrive();
     const client = createDriveClient(async () => "tok", api.fetch);
