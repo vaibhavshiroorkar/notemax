@@ -150,3 +150,28 @@ export function ConflictLine({ node, app }: { node: TreeNode; app: AppContext })
     </p>
   );
 }
+
+/**
+ * Stays over the page while any page in this workspace waits for an answer,
+ * so the question is not lost with a toast that fades. Review opens the next one.
+ */
+export function ReviewButton({ app }: { app: AppContext }) {
+  const waiting = conflicts.use().filter((c) => app.tree.byId.has(c.pageId));
+  if (!waiting.length) return null;
+  const next = waiting[0];
+  const text = waiting.length === 1 ? `"${app.tree.byId.get(next.pageId)?.title || "Untitled"}" changed on two devices` : `${waiting.length} pages changed on two devices`;
+  return (
+    <div className="sync-review" role="status">
+      <span className="sync-review-text">{text}</span>
+      <button
+        className="button button-primary"
+        onClick={() => {
+          app.open(next.pageId);
+          app.openOverlay("sync.conflict", { pageId: next.pageId });
+        }}
+      >
+        Review
+      </button>
+    </div>
+  );
+}

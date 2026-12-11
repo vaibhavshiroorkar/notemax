@@ -121,3 +121,34 @@
   flex-wrap: wrap;
   gap: 4px 12px;
 }
+
+/* Pages changed on two devices, waiting for an answer. Over the page and never faded,
+   above Android's navigation bar, until each is answered. */
+.sync-review {
+  position: fixed;
+  right: 16px;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100vw - 32px);
+  padding: 6px 6px 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  box-shadow: var(--shadow);
+  font-size: 14px;
+}
+
+.sync-review-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sync-review .button {
+  flex: none;
+  border-radius: 999px;
+}
