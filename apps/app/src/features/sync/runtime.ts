@@ -556,6 +556,7 @@ export async function turnOnSync(passphrase: string): Promise<"started" | "reloa
   if (adopt) {
     for (const docId of await store.list()) await store.remove(docId);
   }
+  let brought = false;
   const first = createSyncEngine({
     store,
     remote: driveRemote(folder, deviceId()),
@@ -563,7 +564,11 @@ export async function turnOnSync(passphrase: string): Promise<"started" | "reloa
     device: deviceId(),
     loadState,
     saveState,
-    onRemoteUpdate: () => {},
+    // The open window does not hear these. When any came, it reloads to show them,
+    // or it keeps showing the notes as they were before, as if nothing synced.
+    onRemoteUpdate: () => {
+      brought = true;
+    },
     onStatus: (status) => syncView.set(status),
     isLater: isVersions,
   });
@@ -587,7 +592,7 @@ export async function turnOnSync(passphrase: string): Promise<"started" | "reloa
     await first.sync();
   }
   setPref(PREFS.on, "1");
-  if (adopt) return "reload";
+  if (adopt || brought) return "reload";
   startSync();
   return "started";
 }

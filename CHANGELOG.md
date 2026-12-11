@@ -2,6 +2,10 @@
 
 Each release is tagged in git as `vX.Y.Z`.
 
+## 0.123.4 (2026-12-11)
+
+- Fixed: turning sync on, on a device that already had notes, merged in the notes from Drive but the open window kept showing the notes as they were, as if nothing synced, until the app was restarted. Now the window reloads when notes came in. (The website had this change already in 0.123.3 by mistake; Windows and Android get it now.)
+
 ## 0.123.3 (2026-12-11)
 
 - Changed: a page edited on two devices no longer shows a toast that fades. A Review button stays at the bottom right, over the page, while any page in the workspace waits for an answer, and opens the next one. It sits above Android's navigation bar.

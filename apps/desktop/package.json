@@ -1,6 +1,6 @@
 {
   "name": "@notemax/desktop",
-  "version": "0.123.3",
+  "version": "0.123.4",
   "private": true,
   "scripts": {
     "tauri": "tauri",
