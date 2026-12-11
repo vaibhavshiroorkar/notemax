@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { PINNED_ORDER, pinnedBars, type PinnedBars } from "@/platform/behavior";
 import { phoneBar } from "@/ui/phoneBar";
 import { replaceToast } from "@/ui/toast";
+import { barOffsets } from "./barOffsets";
 
 const SAY: Record<PinnedBars, string> = {
   peek: "The bottom bar comes back when you scroll up",
@@ -69,12 +70,13 @@ export function PhoneScroll({ tabs, tools, children }: { tabs: ReactNode; tools:
     if (!box || !page) return;
     const rows = [...box.children] as HTMLElement[];
     const measure = () => {
-      const heights = rows.map((row) => row.offsetHeight);
-      const total = heights.reduce((a, b) => a + b, 0);
-      const going = heights.slice(0, rows.length - stuckOf(level)).reduce((a, b) => a + b, 0);
-      box.style.top = `${-going}px`;
-      page.style.setProperty("--bars-height", `${total}px`);
-      page.style.setProperty("--pinned-height", `${total - going}px`);
+      const { top, pinned, total } = barOffsets(
+        rows.map((row) => row.offsetHeight),
+        stuckOf(level),
+      );
+      box.style.top = top;
+      page.style.setProperty("--bars-height", total);
+      page.style.setProperty("--pinned-height", pinned);
     };
     measure();
     const watch = new ResizeObserver(measure);

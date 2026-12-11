@@ -2,8 +2,9 @@
 
 Each release is tagged in git as `vX.Y.Z`.
 
-## Unreleased
+## 0.123.2 (2026-12-11)
 
+- Fixed: on Android, scrolling down in a page put the formatting bar behind the status bar, under the clock and icons. It now sticks just below the status bar.
 - Docs: `docs/SECURITY.md` lists what Notemax protects, each risk with its countermeasure and status, and how to report a problem. `docs/mistakes.md` records past release mistakes and their lessons.
 - Tests: the app has unit tests for the HTML cleaner for community posts, pasted Word and Google Docs HTML, share links and `notemax://` links (`apps/app/test/`).
 - CI also runs `cargo check` on the desktop shell. `scripts/ci_local.sh` runs every CI step locally, and a pre-push hook in `.githooks/` calls it.

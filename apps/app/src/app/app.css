@@ -904,6 +904,19 @@
 .phone-scroll {
   scroll-padding-top: var(--pinned-height, 0px);
 }
+/* A solid strip under the status bar, so what scrolls behind it (the tabs
+   going away, the page) does not show through the clock and icons. It takes
+   no room: its negative margin cancels its height. */
+.phone-scroll::before {
+  content: "";
+  position: sticky;
+  top: 0;
+  z-index: 7;
+  display: block;
+  height: env(safe-area-inset-top);
+  margin-bottom: calc(-1 * env(safe-area-inset-top));
+  background: var(--bg);
+}
 .phone-bars {
   position: sticky;
   z-index: 6;
