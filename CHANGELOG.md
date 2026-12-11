@@ -2,7 +2,7 @@
 
 Each release is tagged in git as `vX.Y.Z`.
 
-## Unreleased
+## 0.123.3 (2026-12-11)
 
 - Changed: a page edited on two devices no longer shows a toast that fades. A Review button stays at the bottom right, over the page, while any page in the workspace waits for an answer, and opens the next one. It sits above Android's navigation bar.
 - Fixed: when the Notemax folder in Google Drive went to the trash, was deleted, or was left behind after switching Google accounts, a device kept syncing into it and still said "Synced". Nothing it sent reached the other devices. Now it checks the folder when sync starts and watches for it being trashed. If another Notemax folder opens with the same key, as after the folder moved or changed owner, it carries on there by itself. Otherwise sync stops and says to turn it off and on.
