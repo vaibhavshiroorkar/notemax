@@ -6,8 +6,10 @@ import {
   WORKSPACE_DOC_ID,
   createDriveClient,
   createMemoryStore,
+  FolderGoneError,
   createSyncEngine,
   driveLocation,
+  findFolderForKey,
   newKey,
   openLocalDoc,
   type SyncState,
@@ -171,6 +173,12 @@ class FakeGoogleDrive {
 
     // GET /drive/v3/files/:id?alt=media
     const fileMatch = url.pathname.match(/^\/drive\/v3\/files\/([^/]+)$/);
+    // GET /drive/v3/files/:id (metadata). Drive still answers for a trashed file, with trashed: true.
+    if (method === "GET" && fileMatch && url.searchParams.get("alt") !== "media") {
+      const file = this.files.get(fileMatch[1]);
+      if (!file) return jsonResponse(404, { error: { message: "File not found" } });
+      return jsonResponse(200, this.toJson(file));
+    }
     if (method === "GET" && fileMatch && url.searchParams.get("alt") === "media") {
       const file = this.files.get(fileMatch[1]);
       if (!file || file.trashed) return jsonResponse(404, { error: { message: "File not found" } });
@@ -575,4 +583,65 @@ describe("createDriveClient", () => {
     const rootFiles = [...api.files.values()].filter((f) => f.mimeType !== FOLDER_TYPE && f.parents.includes(root));
     expect(rootFiles.map((f) => f.name)).toEqual(["notemax-key.json"]);
   });
+
+  // The PC kept syncing into a Notemax folder that was in the trash, and said "Synced" all along.
+  it("fails loudly when the Notemax folder is in the trash or deleted", async () => {
+    const api = new FakeGoogleDrive();
+    const client = createDriveClient(async () => "tok", api.fetch);
+    const root = (await client.findFolder(true))!;
+    const remote = client.driveRemote(root, "laptop");
+    const { cursor } = await remote.changes(null);
+
+    // Trashed while this device runs: Drive lists it in the changes feed.
+    api.files.get(root)!.trashed = true;
+    api.changes.push({ seq: ++api.seq, fileId: root });
+    await expect(remote.changes(cursor)).rejects.toBeInstanceOf(FolderGoneError);
+    await expect(remote.changes(null)).rejects.toBeInstanceOf(FolderGoneError);
+    // Nothing more goes into it.
+    await expect(remote.write("note-1", bytesOf("v1"))).rejects.toBeInstanceOf(FolderGoneError);
+    await expect(remote.remove("note-1")).rejects.toBeInstanceOf(FolderGoneError);
+
+    // Trashed while the device was off, or before it switched accounts: caught at start, even mid-feed.
+    const later = client.driveRemote(root, "laptop");
+    await expect(later.changes(cursor)).rejects.toBeInstanceOf(FolderGoneError);
+    // A send at start, before any read, goes nowhere either.
+    const fresh = client.driveRemote(root, "laptop");
+    await expect(fresh.write("note-2", bytesOf("v1"))).rejects.toBeInstanceOf(FolderGoneError);
+    expect([...api.files.values()].some((f) => f.appProperties?.doc === "note-2")).toBe(false);
+
+    // Deleted for good.
+    api.files.delete(root);
+    api.changes.push({ seq: ++api.seq, fileId: root });
+    await expect(remote.changes(cursor)).rejects.toBeInstanceOf(FolderGoneError);
+  });
+
+  it("finds the Notemax folder whose key file matches this device's key, and no other", async () => {
+    const api = new FakeGoogleDrive();
+    const client = createDriveClient(async () => "tok", api.fetch);
+    const mine = await newKey("same words", ROUNDS);
+    const other = await newKey("same words", ROUNDS);
+
+    // Nothing to find yet.
+    expect(await findFolderForKey(client, mine.key)).toBeNull();
+
+    // The oldest folder holds a key made with the same passphrase but another salt, as when a
+    // second device set up sync on its own. It must not be taken for this device's folder.
+    const first = (await client.findFolder(true))!;
+    await client.writeKeyCheck(first, other.check);
+    expect(await findFolderForKey(client, mine.key)).toBeNull();
+
+    const second = await createNamedFolder(api, "Notemax");
+    await client.writeKeyCheck(second, mine.check);
+    expect(await findFolderForKey(client, mine.key)).toBe(second);
+    expect(await findFolderForKey(client, other.key)).toBe(first);
+  });
 });
+
+/** A top-level folder made outside the client, as a second device would. */
+async function createNamedFolder(api: FakeGoogleDrive, name: string): Promise<string> {
+  const res = await api.fetch("https://www.googleapis.com/drive/v3/files?fields=id", {
+    method: "POST",
+    body: JSON.stringify({ name, mimeType: FOLDER_TYPE }),
+  });
+  return ((await res.json()) as { id: string }).id;
+}

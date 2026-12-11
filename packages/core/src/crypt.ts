@@ -68,11 +68,15 @@ export async function newKey(passphrase: string, rounds = ROUNDS): Promise<{ key
 /** The key for an existing sync folder, or null when the passphrase is wrong. */
 export async function unlockKey(passphrase: string, check: KeyCheck): Promise<CryptoKey | null> {
   const key = await deriveKey(passphrase, fromBase64(check.salt), check.rounds);
+  return (await keyMatches(key, check)) ? key : null;
+}
+
+/** Whether `key` is the one a sync folder's check was made with. A wrong key fails to open it. */
+export async function keyMatches(key: CryptoKey, check: KeyCheck): Promise<boolean> {
   try {
-    const text = new TextDecoder().decode(await open(key, fromBase64(check.check)));
-    return text === CHECK_TEXT ? key : null;
+    return new TextDecoder().decode(await open(key, fromBase64(check.check))) === CHECK_TEXT;
   } catch {
-    return null;
+    return false;
   }
 }
 

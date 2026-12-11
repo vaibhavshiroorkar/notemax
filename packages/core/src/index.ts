@@ -54,9 +54,9 @@ export {
 } from "./workspace";
 export { assetDocId, isAssetId, loadAsset, saveAsset, type Asset } from "./assets";
 export { buildGraph, tagDot, type Graph, type GraphNode, type GraphEdge, type GraphOptions } from "./graph";
-export { deriveKey, newKey, unlockKey, exportKey, importKey, seal, open as unseal, type KeyCheck } from "./crypt";
+export { deriveKey, newKey, unlockKey, keyMatches, exportKey, importKey, seal, open as unseal, type KeyCheck } from "./crypt";
 export { createSyncEngine, type SyncEngine, type SyncRemote, type RemoteEntry, type SyncState, type SyncStatus } from "./sync";
-export { createDriveClient, driveLocation, type DriveClient, type DriveLocation, type DriveRemote } from "./drive";
+export { FolderGoneError, createDriveClient, driveLocation, findFolderForKey, type DriveClient, type DriveLocation, type DriveRemote } from "./drive";
 export { authorsFor, authorsOf, editorsSince, listLog, logEvent, mergeAuthors, stampAuthor, type AuditAction, type AuditEntry, type Author } from "./audit";
 export { historyDocId, isHistoryDocId, listVersions, restoreBody, saveVersion, versionDoc, versionsToKeep, type Version, type VersionRetention } from "./history";
 export {

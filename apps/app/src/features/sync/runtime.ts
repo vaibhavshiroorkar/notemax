@@ -20,6 +20,7 @@ import {
   WORKSPACES_DOC_ID,
   MAIN_WORKSPACE,
   readWorkspaces,
+  FolderGoneError,
 } from "@notemax/core";
 import * as Y from "yjs";
 import { starterSeeds } from "@/features/editor/welcome";
@@ -34,7 +35,7 @@ import { showToast } from "@/ui/toast";
 import { accountsEnabled } from "@/features/account/config";
 import { recordConflict } from "./conflicts";
 import { liveOn, liveState, noteRemoteEdit, startLive, type LiveLink } from "./live";
-import { driveRemote, findFolder, folderHasDocs, readKeyCheck, writeKeyCheck } from "./drive";
+import { driveRemote, findFolder, findFolderFor, folderHasDocs, readKeyCheck, writeKeyCheck } from "./drive";
 import { NeedsSignIn } from "./google";
 import { messageOf } from "@/ui/format";
 
@@ -219,8 +220,9 @@ async function runEngine(signal: AbortSignal) {
     timer = undefined;
     current
       .sync()
-      .catch(() => {
-        // Shown through the status. The next poll or edit tries again.
+      .catch((err) => {
+        if (err instanceof FolderGoneError) void followFolder(key);
+        // Anything else is shown through the status. The next poll or edit tries again.
       })
       .finally(() => {
         // Only edits the live link missed need a nudge: the rest are already there.
@@ -352,6 +354,38 @@ export async function fetchHistory(stored: string): Promise<"done" | "offline" |
 }
 
 /** Starts sync in this window when it is on. In a browser, only one tab syncs at a time. */
+let following = false;
+
+/**
+ * The Notemax folder went to the trash, was deleted, or is not under the
+ * account signed in now. When another folder opens with this device's key,
+ * as after it was moved or its owner changed, sync carries on there and sends
+ * everything again, which merges. Otherwise sync stops and says why, instead
+ * of sending notes where no other device reads them.
+ */
+async function followFolder(key: CryptoKey) {
+  if (following) return;
+  following = true;
+  // Stopped first, so nothing runs against the old folder while the new one is looked for.
+  stopSync();
+  try {
+    const found = await findFolderFor(key);
+    if (!found) {
+      syncView.set({ state: "error", lastSynced: null, message: new FolderGoneError().message });
+      return;
+    }
+    setPref(PREFS.folder, found);
+    saveState({ cursor: null, dirty: await (await getRawStore()).list() });
+    showToast("Your Notemax folder in Google Drive moved. Sync found it and carries on there.");
+    startSync();
+  } catch (err) {
+    console.warn("[notemax] could not look for the Notemax folder", err);
+    syncView.set({ state: "error", lastSynced: null, message: new FolderGoneError().message });
+  } finally {
+    following = false;
+  }
+}
+
 export function startSync() {
   if (!syncIsOn() || stopRunning) return;
   const controller = new AbortController();

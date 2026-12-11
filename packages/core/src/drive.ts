@@ -1,4 +1,4 @@
-import type { KeyCheck } from "./crypt";
+import { keyMatches, type KeyCheck } from "./crypt";
 import { isHistoryDocId } from "./history";
 import { inParallel, type RemoteEntry, type SyncRemote } from "./sync";
 import { WORKSPACE_DOC_ID } from "./workspace";
@@ -39,8 +39,22 @@ export interface DriveRemote extends SyncRemote {
   organize(signal?: AbortSignal): Promise<void>;
 }
 
+/**
+ * The Notemax folder this device syncs with is in the trash, deleted, or out
+ * of reach of the account signed in now. Writing on would send notes where no
+ * other device reads them.
+ */
+export class FolderGoneError extends Error {
+  constructor() {
+    super("The Notemax folder in your Google Drive is in the trash or gone. Turn sync off and on again to connect to your notes.");
+    this.name = "FolderGoneError";
+  }
+}
+
 export interface DriveClient {
   findFolder(create: boolean): Promise<string | null>;
+  /** Every Notemax folder this app can see, oldest first. */
+  findFolders(): Promise<string[]>;
   readKeyCheck(folder: string): Promise<KeyCheck | null>;
   writeKeyCheck(folder: string, check: KeyCheck): Promise<void>;
   folderHasDocs(folder: string, exceptDevice: string): Promise<boolean>;
@@ -191,9 +205,13 @@ export function createDriveClient(getToken: (force: boolean) => Promise<string>,
   }
 
   return {
+    async findFolders() {
+      return (await findFiles(`name = ${quote(FOLDER)} and mimeType = ${quote(FOLDER_TYPE)} and trashed = false`, "createdTime")).map((f) => f.id);
+    },
+
     async findFolder(create) {
-      const found = await findFiles(`name = ${quote(FOLDER)} and mimeType = ${quote(FOLDER_TYPE)} and trashed = false`, "createdTime");
-      if (found.length) return found[0].id;
+      const [found] = await this.findFolders();
+      if (found) return found;
       if (!create) return null;
       const folder = await json<DriveFile>(`${API}/files?fields=id`, {
         method: "POST",
@@ -389,10 +407,47 @@ export function createDriveClient(getToken: (force: boolean) => Promise<string>,
         return organizing;
       }
 
+      // One check shared by the first read and the first sends, which start side by side.
+      let rootCheck: Promise<void> | null = null;
+      // Once the root is gone, sends stop too: they run beside the read and would land where no device looks.
+      let gone = false;
+      const goneNow = () => {
+        gone = true;
+        return new FolderGoneError();
+      };
+      const checkRootOnce = (fresh = false) => {
+        if (fresh) rootCheck = null;
+        rootCheck ??= checkRoot().catch((err) => {
+          // A network failure is tried again next time; a gone folder stays gone.
+          if (!gone) rootCheck = null;
+          throw err;
+        });
+        return rootCheck;
+      };
+      const refuseIfGone = async () => {
+        await checkRootOnce();
+        if (gone) throw new FolderGoneError();
+      };
+      /** Throws FolderGoneError when the root is trashed or unreachable, so nothing is sent into it. */
+      async function checkRoot() {
+        let root: DriveFile;
+        try {
+          root = await json<DriveFile>(`${API}/files/${folder}?fields=id,trashed`);
+        } catch (err) {
+          if (isNotFound(err)) throw goneNow();
+          throw err;
+        }
+        if (root.trashed) throw goneNow();
+      }
+
       return {
         organize,
 
         async changes(cursor) {
+          // Checked once per start and on every full read. Between those, the changes
+          // feed below reports the root itself being trashed or deleted, so an idle poll
+          // stays at one request.
+          await checkRootOnce(cursor === null);
           if (cursor === null) {
             // Token first, so changes written during the initial list are picked up next time.
             const { startPageToken } = await json<{ startPageToken: string }>(`${API}/changes/startPageToken`);
@@ -426,6 +481,7 @@ export function createDriveClient(getToken: (force: boolean) => Promise<string>,
             );
             for (const change of page.changes) {
               const file = change.file;
+              if (change.fileId === folder && (change.removed || file?.trashed)) throw goneNow();
               if (!file) continue;
               if (file.mimeType === FOLDER_TYPE) {
                 sawFolderChange = true;
@@ -467,6 +523,7 @@ export function createDriveClient(getToken: (force: boolean) => Promise<string>,
         },
 
         async write(docId, data) {
+          await refuseIfGone();
           const { path, name } = driveLocation(docId, device);
           const [, targetFolder] = await Promise.all([loadMine(), ensureFolder(path)]);
           const body = new Blob([data as BlobPart], { type: "application/octet-stream" });
@@ -500,6 +557,7 @@ export function createDriveClient(getToken: (force: boolean) => Promise<string>,
         },
 
         async remove(docId) {
+          await refuseIfGone();
           await loadMine();
           const existing = mine.get(docId);
           if (!existing) return;
@@ -513,4 +571,17 @@ export function createDriveClient(getToken: (force: boolean) => Promise<string>,
       };
     },
   };
+}
+
+/**
+ * The Notemax folder whose key check opens with `key`, or null. Lets a device
+ * whose folder went away find where its notes are now, without the passphrase,
+ * and never join a folder sealed with another key.
+ */
+export async function findFolderForKey(client: DriveClient, key: CryptoKey): Promise<string | null> {
+  for (const folder of await client.findFolders()) {
+    const check = await client.readKeyCheck(folder);
+    if (check && (await keyMatches(key, check))) return folder;
+  }
+  return null;
 }

@@ -13,6 +13,23 @@ Unreleased section of [CHANGELOG.md](../CHANGELOG.md) in the same commit.
   files into the new folders. Then check the Notemax folder in Drive has
   `workspaces/<id>/pages|history|assets` and `system`.
 
+## Sync repair (started 2026-12-11)
+
+The PC synced into a trashed Notemax folder, and the phone set up a second
+key and file set in the new account's folder. Verified from the PC's stored
+settings and Drive metadata.
+
+- **User:** on the PC, turn sync off, then on with the phone's passphrase.
+- **Then:** check the PC's saved folder and page tree match the phone export
+  in `Desktop\Notemax\Personal`.
+- **Then, user:** trash the 9:53 `system`, `workspaces` and
+  `notemax-key.json` in Drive (my Drive connector has no rights on them).
+- **Decide:** what "smarter syncing" should cover beyond the folder check.
+  Ideas: show in Settings which folder and account sync uses and when each
+  other device last synced; warn when a second key file appears in the
+  folder; when turning sync on finds files it cannot read, say so instead of
+  starting a new key.
+
 ## Open
 
 - **TeaVM upstream.** teavm.org now serves a different `compiler.wasm` than the
@@ -38,6 +55,14 @@ Unreleased section of [CHANGELOG.md](../CHANGELOG.md) in the same commit.
 - **Rust tests.** `apps/desktop/src-tauri/src` has no `#[test]`. Low priority.
 
 ## Suggestions (not started)
+
+- Home: redesign the workspace part for phone and desktop, with a menu per
+  workspace (rename, color, move up or down, lock, delete). Ordering works
+  only by drag today, which does nothing on touch.
+- Sign-in: ask before merging this device's notes into the cloud copy. Cloud
+  is the default; a second choice adds notes from a folder of Markdown files.
+- Show the exact time a checklist line was completed.
+- Version review: show which device made each change.
 
 - Android themed (monochrome) icon for Android 13+ themed icons.
 - On a phone, Back closes the open sidebar or menu before leaving the page.
