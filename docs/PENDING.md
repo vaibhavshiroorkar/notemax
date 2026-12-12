@@ -61,6 +61,7 @@ settings and Drive metadata.
   only by drag today, which does nothing on touch.
 - Sign-in: ask before merging this device's notes into the cloud copy. Cloud
   is the default; a second choice adds notes from a folder of Markdown files.
+- Android background sync: a WorkManager job (every 15 minutes at best, Android decides) that wakes the app and runs the sync engine, so a closed phone app stays current. The engine is TypeScript, so the job must start a hidden web view or the engine must be ported. Battery cost. Do only if the 30-second grace after leaving (Unreleased) is not enough.
 - Show the exact time a checklist line was completed.
 - Version review: show which device made each change.
 

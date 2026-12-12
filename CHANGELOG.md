@@ -2,6 +2,10 @@
 
 Each release is tagged in git as `vX.Y.Z`.
 
+## 0.123.6 (2026-12-12)
+
+- Fixed: on Android, edits made just before leaving the app could stay on the phone until the next open. Android freezes a closed app within seconds, often before the upload finished. The app now stays awake for up to 30 seconds after it leaves the screen, so the upload completes. It still does not sync while closed; that needs a background job (see docs/PENDING.md).
+
 ## 0.123.5 (2026-12-11)
 
 - Fixed: in 0.123.3 and 0.123.4, turning sync on, or opening the sync settings while sync was off, failed with "Cannot read properties of undefined (reading 'findFolders')". The settings stayed on "Looking at your Drive..." with no way forward.

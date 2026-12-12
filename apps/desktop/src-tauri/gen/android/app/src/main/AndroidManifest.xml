@@ -60,6 +60,9 @@
             <!-- DEEP LINK PLUGIN. AUTO-GENERATED. DO NOT REMOVE. -->
         </activity>
 
+        <!-- Keeps the app awake briefly after it leaves the screen, so edits finish sending. -->
+        <service android:name=".SyncGrace" android:exported="false" />
+
         <provider
           android:name="androidx.core.content.FileProvider"
           android:authorities="${applicationId}.fileprovider"

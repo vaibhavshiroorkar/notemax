@@ -1,6 +1,6 @@
 [package]
 name = "notemax"
-version = "0.123.5"
+version = "0.123.6"
 description = "Notemax desktop app"
 authors = ["Notemax"]
 license = ""
