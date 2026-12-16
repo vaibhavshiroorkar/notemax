@@ -52,3 +52,4 @@ Entries with no date were written down on 2026-11-09, looking back over the firs
   - Verified: a normal periodic job runs, but Android keeps the app's network blocked (`APP_BACKGROUND`), so even a native Kotlin request fails.
   - Verified: an expedited job lifts that block, and a native request then succeeds. But a `fetch` in the hidden WebView still never finishes, even after `WebView.onResume()`.
   - Real background sync would mean a second sync engine in Kotlin or Rust, beside the JavaScript one. That cost is not worth it for now.
+- **The Android app pads itself clear of the system bars (2026-12-16)**, natively in `SystemBars.kt`, as Readmax does. Android 15+ draws apps edge to edge, and WebViews older than 140 report wrong `env(safe-area-inset-*)` values, so CSS alone left content under the notch. The page sends its background color to the strips through a small `NotemaxBars` bridge, because the WebView ignores `theme-color`.

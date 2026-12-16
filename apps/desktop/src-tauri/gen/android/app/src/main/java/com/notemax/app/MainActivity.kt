@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.util.Log
+import android.webkit.WebView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 
@@ -21,6 +22,11 @@ class MainActivity : TauriActivity() {
       }
     })
     super.onCreate(savedInstanceState)
+    SystemBars.keepClear(findViewById(android.R.id.content))
+  }
+
+  override fun onWebViewCreate(webView: WebView) {
+    SystemBars.listen(this, webView)
   }
 
   override fun onStop() {

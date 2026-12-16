@@ -137,6 +137,26 @@ function paintSystemBars() {
   const meta = metas[0] ?? document.head.appendChild(Object.assign(document.createElement("meta"), { name: "theme-color" }));
   meta.removeAttribute("media");
   meta.content = color;
+  // The Android app ignores theme-color: it pads the page clear of its bars
+  // and paints the strips natively (SystemBars.kt in the Android project).
+  window.NotemaxBars?.paint(asHex(color));
+}
+
+/**
+ * The built CSS shortens colors (#ffffff to #fff), which Android cannot read.
+ * A canvas reads any CSS color back as #rrggbb.
+ */
+function asHex(color: string): string {
+  const pen = document.createElement("canvas").getContext("2d");
+  if (!pen) return color;
+  pen.fillStyle = color;
+  return pen.fillStyle;
+}
+
+declare global {
+  interface Window {
+    NotemaxBars?: { paint(color: string): void };
+  }
 }
 
 let loadedFont: string | null = null;

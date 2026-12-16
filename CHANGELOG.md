@@ -2,6 +2,10 @@
 
 Each release is tagged in git as `vX.Y.Z`.
 
+## Unreleased
+
+- Changed: the Android app keeps clear of the status bar, the camera notch and the gesture bar all the time, as Readmax does. The strip behind them takes the page color and follows the theme picked in Notemax. Before, the page ran under the status bar and relied on the WebView's safe-area values, which older WebViews report wrong, so text could show under the notch.
+
 ## 0.123.6 (2026-12-12)
 
 - Fixed: on Android, edits made just before leaving the app could stay on the phone until the next open. Android freezes a closed app within seconds, often before the upload finished. The app now stays awake for up to 30 seconds after it leaves the screen, so the upload completes. It still does not sync while closed; that needs a background job (see docs/PENDING.md).
