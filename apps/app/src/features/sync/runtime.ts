@@ -37,6 +37,7 @@ import { recordConflict } from "./conflicts";
 import { liveOn, liveState, noteRemoteEdit, startLive, type LiveLink } from "./live";
 import { driveRemote, findFolder, findFolderFor, folderHasDocs, readKeyCheck, writeKeyCheck } from "./drive";
 import { NeedsSignIn } from "./google";
+import { isNetworkFailure } from "./network";
 import { messageOf } from "@/ui/format";
 
 // Runs sync in this window: reads what other devices wrote, sends this device's
@@ -200,7 +201,7 @@ async function runEngine(signal: AbortSignal) {
     onStatus(status) {
       if (status.state === "idle" && status.lastSynced) setPref(PREFS.lastAt, String(status.lastSynced));
       if (status.state === "error") {
-        const offline = !navigator.onLine || /Failed to fetch|NetworkError|network/i.test(status.message);
+        const offline = isNetworkFailure(status.message, navigator.onLine);
         syncView.set(offline ? { state: "offline", lastSynced: status.lastSynced } : { ...status, signIn: status.message === new NeedsSignIn().message });
       } else syncView.set(status);
     },
@@ -380,10 +381,26 @@ async function followFolder(key: CryptoKey) {
     startSync();
   } catch (err) {
     console.warn("[notemax] could not look for the Notemax folder", err);
-    syncView.set({ state: "error", lastSynced: null, message: new FolderGoneError().message });
+    if (isNetworkFailure(err, navigator.onLine)) {
+      // Drive was not reached, so the folder may only have moved: look again once back online.
+      syncView.set({ state: "offline", lastSynced: null });
+      lookAgainLater(key);
+    } else syncView.set({ state: "error", lastSynced: null, message: messageOf(err) });
   } finally {
     following = false;
   }
+}
+
+/** Looks for the folder again at the next sign the network may be back. */
+function lookAgainLater(key: CryptoKey) {
+  const retry = () => {
+    window.removeEventListener("online", retry);
+    window.removeEventListener("focus", retry);
+    // Skipped when sync was turned off, or turned on again with a new folder, in the meantime.
+    if (syncIsOn() && !engine) void followFolder(key);
+  };
+  window.addEventListener("online", retry);
+  window.addEventListener("focus", retry);
 }
 
 export function startSync() {

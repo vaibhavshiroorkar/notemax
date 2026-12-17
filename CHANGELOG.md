@@ -5,6 +5,7 @@ Each release is tagged in git as `vX.Y.Z`.
 ## Unreleased
 
 - Each release is now also a GitHub Release with the Android APK attached, so Obtainium can follow https://github.com/vaibhavshiroorkar/notemax. `pnpm release` makes it last, after the website. The website copy and the in-app update notice are unchanged.
+- Fixed: when the Notemax folder in Drive could not be found because the device was offline, sync said the folder was in the trash or gone. Now it shows Offline and looks again once the network is back. Other errors show Drive's own message.
 
 ## 0.123.7 (2026-12-17)
 
