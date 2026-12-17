@@ -2,7 +2,7 @@
 
 Each release is tagged in git as `vX.Y.Z`.
 
-## Unreleased
+## 0.123.7 (2026-12-17)
 
 - Changed: the Android app keeps clear of the status bar, the camera notch and the gesture bar all the time, as Readmax does. The strip behind them takes the page color and follows the theme picked in Notemax. Before, the page ran under the status bar and relied on the WebView's safe-area values, which older WebViews report wrong, so text could show under the notch.
 
