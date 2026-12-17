@@ -2,6 +2,10 @@
 
 Each release is tagged in git as `vX.Y.Z`.
 
+## Unreleased
+
+- Each release is now also a GitHub Release with the Android APK attached, so Obtainium can follow https://github.com/vaibhavshiroorkar/notemax. `pnpm release` makes it last, after the website. The website copy and the in-app update notice are unchanged.
+
 ## 0.123.7 (2026-12-17)
 
 - Changed: the Android app keeps clear of the status bar, the camera notch and the gesture bar all the time, as Readmax does. The strip behind them takes the page color and follows the theme picked in Notemax. Before, the page ran under the status bar and relied on the WebView's safe-area values, which older WebViews report wrong, so text could show under the notch.
