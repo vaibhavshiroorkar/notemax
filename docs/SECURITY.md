@@ -110,9 +110,9 @@ comment says "Verify JWT" lets only signed-in users call it. Supabase also
 accepts the anon key, which ships in the app, as a valid JWT. So anyone can
 call it. They still need a Google refresh token issued to Notemax, so they
 gain nothing they could not get by refreshing that token themselves. The real
-cost is free-tier invocations used up by abuse. **Assumed**, based on how
-Supabase checks JWTs. Calling the function with only the anon key would check
-it. Fix if needed: check `supabase.auth.getUser()` with the caller's token
+cost is free-tier invocations used up by abuse. **Verified** 2026-12-19: a
+call with only the anon key and a fake refresh token got Google's
+`invalid_grant`, not 401. Fix if needed: check `supabase.auth.getUser()` with the caller's token
 inside the function.
 
 **The Google refresh token sits in local storage.** It never syncs (it is not

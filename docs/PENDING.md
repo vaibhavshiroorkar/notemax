@@ -15,15 +15,13 @@ Unreleased section of [CHANGELOG.md](../CHANGELOG.md) in the same commit.
 
 ## Sync repair (started 2026-12-11)
 
-The PC synced into a trashed Notemax folder, and the phone set up a second
-key and file set in the new account's folder. Verified from the PC's stored
-settings and Drive metadata.
+The PC synced into a deleted Notemax folder. On 2026-12-18 the PC turned
+sync off and on with the phone's passphrase; both devices now write into the
+same folder (verified in Drive: `desktop-6zpvl21d` and `phone-3w8fg1pw`
+files under one `notemax-key.json`). The 9:53 leftovers no longer show in
+Drive, trashed or not (checked 2026-12-19 with the Drive connector).
 
-- **User:** on the PC, turn sync off, then on with the phone's passphrase.
-- **Then:** check the PC's saved folder and page tree match the phone export
-  in `Desktop\Notemax\Personal`.
-- **Then, user:** trash the 9:53 `system`, `workspaces` and
-  `notemax-key.json` in Drive (my Drive connector has no rights on them).
+- **User:** check the PC's page tree matches the phone's.
 - **Decide:** what "smarter syncing" should cover beyond the folder check.
   Ideas: show in Settings which folder and account sync uses and when each
   other device last synced; warn when a second key file appears in the
@@ -38,18 +36,31 @@ settings and Drive metadata.
 
 ## Gaps (found 2026-12-08)
 
-- **Tests for the rest of the app's risky code:** `features/lock/lock.ts`,
-  the signing path in `features/share/room.ts`, and
-  `features/sync/runtime.ts`. `apps/app/test/` has the setup.
-- **Supabase functions have no tests.** Row level security is on for every
-  table, but nothing runs the policies or the shared-workspace role checks
-  against a database. A Supabase local or pgTAP test would.
-- **`google-token` accepts the public anon key.** Anyone can call it (assumed;
-  see `docs/SECURITY.md`). Check by calling it with only the anon key. If
-  confirmed, check the caller with `supabase.auth.getUser()` in the function.
+- **Tests for the rest of the app's risky code:** `features/lock/lock.ts`
+  (106 lines), the signing path in `features/share/room.ts` (123 lines), and
+  `features/sync/runtime.ts` (623 lines, needs Drive and storage faked).
+  `apps/app/test/` runs on happy-dom. Lock and room are small; runtime is
+  the larger job and would cover the folder-follow path fixed 2026-12-18.
+- **Supabase functions have no tests.** 18 `space_*` functions in
+  `supabase/migrations/20261109000000_shared_workspaces.sql` check roles
+  through `space_role` and `space_need`; nothing runs them. Docker is
+  installed, the Supabase CLI is not. Fix: install the CLI, `supabase start`,
+  and a pgTAP file per role (owner, editor, viewer, link holder, stranger)
+  that each call is allowed or refused. Medium.
+- **`google-token` accepts the public anon key.** Verified 2026-12-19: a
+  POST with only the anon key and a fake refresh token reached Google and
+  got `invalid_grant`, not 401. Fix: in the function, read the
+  `Authorization` header, call `supabase.auth.getUser(token)` and return 401
+  when there is no user. Check the app always sends the user's session token
+  (`apps/app/src/features/sync/google.ts`), then deploy and repeat the call.
+  Small.
 - **Decide:** say plainly in the app that shared workspaces are readable by
-  the server, since their key sits beside the files. Or move the key into the
-  invite link, as shared pages do. See `docs/SECURITY.md`.
+  the server, since their key sits beside the files (`spaces.key`). The
+  wording to change is in `features/spaces/ShareWorkspaceDialog.tsx` line 67
+  ("kept on the Notemax server, encrypted"). Or move the key into the invite
+  link, as shared pages do: a bigger change, since invites by email and the
+  offline copy both rely on the server handing out the key. See
+  `docs/SECURITY.md`.
 - **Decide:** add a linter (ESLint or Biome). The strict typecheck covers
   much of it already. A first run would flag many files.
 - **Rust tests.** `apps/desktop/src-tauri/src` has no `#[test]`. Low priority.
