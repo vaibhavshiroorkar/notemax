@@ -6,6 +6,7 @@ Each release is tagged in git as `vX.Y.Z`.
 
 - Each release is now also a GitHub Release with the Android APK attached, so Obtainium can follow https://github.com/vaibhavshiroorkar/notemax. `pnpm release` makes it last, after the website. The website copy and the in-app update notice are unchanged.
 - Fixed: when the Notemax folder in Drive could not be found because the device was offline, sync said the folder was in the trash or gone. Now it shows Offline and looks again once the network is back. Other errors show Drive's own message.
+- Security: the `google-token` server function now refuses anyone not signed in to Notemax. Before, the public key built into the app was enough to call it. Already deployed. If the app is refused, it asks you to sign in again instead of showing an error.
 
 ## 0.123.7 (2026-12-17)
 

@@ -105,15 +105,11 @@ level security turned on (**verified** by matching each `create table` with an
 **unknown**: no test runs the policies against a database. A pgTAP or
 Supabase local test would check it.
 
-**The `google-token` function can be called with the public anon key.** Its
-comment says "Verify JWT" lets only signed-in users call it. Supabase also
-accepts the anon key, which ships in the app, as a valid JWT. So anyone can
-call it. They still need a Google refresh token issued to Notemax, so they
-gain nothing they could not get by refreshing that token themselves. The real
-cost is free-tier invocations used up by abuse. **Verified** 2026-12-19: a
-call with only the anon key and a fake refresh token got Google's
-`invalid_grant`, not 401. Fix if needed: check `supabase.auth.getUser()` with the caller's token
-inside the function.
+**The `google-token` function checks the caller is signed in.** "Verify JWT"
+alone let in the public anon key, which ships in the app (verified
+2026-12-19). The function now asks Supabase Auth for the user behind the
+token and answers 401 `not_signed_in` otherwise. Verified after deploy on
+2026-12-19: the anon-key call gets 401.
 
 **The Google refresh token sits in local storage.** It never syncs (it is not
 in `SYNCED_PREFS`). A script injection could read it. The CSP and `safeHtml`

@@ -47,13 +47,6 @@ Drive, trashed or not (checked 2026-12-19 with the Drive connector).
   installed, the Supabase CLI is not. Fix: install the CLI, `supabase start`,
   and a pgTAP file per role (owner, editor, viewer, link holder, stranger)
   that each call is allowed or refused. Medium.
-- **`google-token` accepts the public anon key.** Verified 2026-12-19: a
-  POST with only the anon key and a fake refresh token reached Google and
-  got `invalid_grant`, not 401. Fix: in the function, read the
-  `Authorization` header, call `supabase.auth.getUser(token)` and return 401
-  when there is no user. Check the app always sends the user's session token
-  (`apps/app/src/features/sync/google.ts`), then deploy and repeat the call.
-  Small.
 - **Decide:** say plainly in the app that shared workspaces are readable by
   the server, since their key sits beside the files (`spaces.key`). The
   wording to change is in `features/spaces/ShareWorkspaceDialog.tsx` line 67

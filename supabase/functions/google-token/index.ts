@@ -4,7 +4,9 @@
 //
 // Secrets to set in Supabase (Edge Functions, Secrets): GOOGLE_CLIENT_ID and
 // GOOGLE_CLIENT_SECRET, the same pair as Authentication, Providers, Google.
-// Keep "Verify JWT" on: only signed-in users of this project can call it.
+// "Verify JWT" alone lets in the public anon key, which ships in the app, so
+// the function also asks Supabase Auth whose token it is and refuses anyone
+// not signed in.
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -14,9 +16,28 @@ const cors = {
 
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
+/** True when the request carries a signed-in user's token, not the anon key. */
+async function signedIn(req: Request): Promise<boolean> {
+  const auth = req.headers.get("Authorization");
+  if (!auth?.startsWith("Bearer ")) return false;
+  const res = await fetch(`${Deno.env.get("SUPABASE_URL")}/auth/v1/user`, {
+    headers: { Authorization: auth, apikey: Deno.env.get("SUPABASE_ANON_KEY") ?? "" },
+  });
+  if (!res.ok) return false;
+  const user: { id?: string } = await res.json();
+  return Boolean(user.id);
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });
   if (req.method !== "POST") return reply({ error: "POST only" }, 405);
+  let allowed: boolean;
+  try {
+    allowed = await signedIn(req);
+  } catch {
+    return reply({ error: "could not check sign-in" }, 502);
+  }
+  if (!allowed) return reply({ error: "not_signed_in" }, 401);
 
   let refreshToken: unknown;
   try {

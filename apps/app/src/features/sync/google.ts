@@ -82,6 +82,8 @@ async function refreshToken(): Promise<string> {
       reason = await context.json().then((body: { error?: string }) => body.error, () => undefined);
     }
     const message = reason ?? error?.message ?? "no token";
+    // The Notemax session ended while the Drive token stayed: signing in again gives both back.
+    if (message === "not_signed_in") throw new NeedsSignIn();
     // Google refuses a refresh token the user took back, or one from a test app older than 7 days.
     if (/invalid_grant|revoked|expired/i.test(message)) {
       forgetDriveAccess();
