@@ -5,15 +5,13 @@
 <h1 align="center">Notemax</h1>
 
 <p align="center">
-  A note app for writing that grows into books.<br>
-  Your notes live on your device, open instantly, and work offline.
+  A local-first writing app for notes, chapters and books.<br>
+  Write offline and export your work as Word, PDF or EPUB.
 </p>
 
 <p align="center">
-  <a href="https://notemax.shiroorkar.com"><b>Open the web app</b></a>
-  &nbsp;&nbsp;|&nbsp;&nbsp;
-  <a href="#run-it-yourself">Run it yourself</a>
-  &nbsp;&nbsp;|&nbsp;&nbsp;
+  <a href="https://notemax.shiroorkar.com/?app"><b>Start writing</b></a> |
+  <a href="#run-it-yourself">Run it yourself</a> |
   <a href="CHANGELOG.md">What's new</a>
 </p>
 
@@ -21,7 +19,15 @@
   <a href="https://github.com/vaibhavshiroorkar/notemax/actions/workflows/ci.yml"><img src="https://github.com/vaibhavshiroorkar/notemax/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
 </p>
 
-![Writing a chapter of a book in Notemax](docs/screenshots/writing.png)
+## Write your first chapter
+
+Choose **New book**, give it a title and select **Add chapter**.
+Write a few lines, then go back to the book. The outline now shows your chapter and its word count.
+You can try this without an account. Your draft stays in this browser until you export it or set up sync.
+
+![Creating a book in Notemax, writing the first chapter and returning to the outline](docs/screenshots/first-chapter.gif)
+
+[See the editor](docs/screenshots/writing.png) or explore [how Notemax builds an EPUB](apps/app/src/features/export/epub.ts).
 
 ## Why Notemax
 
