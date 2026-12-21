@@ -14,6 +14,7 @@ export interface DocxPart {
   /** A chapter title, written as Heading 1 on a new page. */
   title?: string;
   nodes: DocNode[];
+  level?: number;
 }
 
 const esc = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -31,7 +32,7 @@ const CHECKED_BOX = "\u2611";
  * Styles use Word's own names (Title, Heading1, Quote), so the document's
  * outline and table of contents work in Word.
  */
-export function buildDocx(title: string, parts: DocxPart[], r: Resolve & { picture(asset: string): DocxImage | null }): Blob {
+export function buildDocx(title: string, parts: DocxPart[], r: Resolve & { picture(asset: string): DocxImage | null }, settings?: { spacing: number; indent: boolean; breaks: boolean; pages: boolean; size: number; author: string }): Blob {
   const rels: string[] = [
     '<Relationship Id="rStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>',
     '<Relationship Id="rNumbering" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/>',
@@ -125,7 +126,7 @@ export function buildDocx(title: string, parts: DocxPart[], r: Resolve & { pictu
           case "heading":
             return para(inline(node), `Heading${Math.min(3, Number(node.attrs?.level ?? 1))}`, blockStyleDocx(node));
           case "paragraph":
-            return para(inline(node), quote ? "Quote" : undefined, blockStyleDocx(node));
+            return para(inline(node), quote ? "Quote" : settings ? "Manuscript" : undefined, blockStyleDocx(node));
           case "bulletList":
           case "orderedList":
           case "taskList": {
@@ -170,15 +171,21 @@ export function buildDocx(title: string, parts: DocxPart[], r: Resolve & { pictu
       })
       .join("");
 
+  const footer = settings?.pages;
+  if (footer) rels.push('<Relationship Id="rFooter" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer.xml"/>');
   const body = [
     title ? para(run(title), "Title") : "",
-    ...parts.map((part, i) => (part.title ? para(`${i > 0 || title ? '<w:r><w:br w:type="page"/></w:r>' : ""}${run(part.title)}`, "Heading1") : "") + blocks(part.nodes)),
+    ...parts.map((part, i) => {
+      const pageBreak = !part.level && (i > 0 || title) && settings?.breaks !== false;
+      const heading = "Heading" + Math.min(3, (part.level ?? 0) + 1);
+      return (part.title ? para(run(part.title), heading, pageBreak ? "<w:pageBreakBefore/>" : "") : "") + blocks(part.nodes);
+    }),
   ].join("");
 
   const document =
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing">' +
-    `<w:body>${body}<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+    `<w:body>${body}<w:sectPr>${footer ? '<w:footerReference w:type="default" r:id="rFooter"/>' : ""}<w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>`;
 
   const level = (i: number, format: string, text: string) =>
     `<w:lvl w:ilvl="${i}"><w:start w:val="1"/><w:numFmt w:val="${format}"/><w:lvlText w:val="${text}"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="${720 * (i + 1)}" w:hanging="360"/></w:pPr></w:lvl>`;
@@ -194,6 +201,7 @@ export function buildDocx(title: string, parts: DocxPart[], r: Resolve & { pictu
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
     '<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Georgia" w:hAnsi="Georgia" w:cs="Georgia"/><w:sz w:val="24"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="160" w:line="300" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>' +
     '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>' +
+    style("Manuscript", "Manuscript", settings?.indent ? '<w:ind w:firstLine="720"/>' : "") +
     style("Title", "Title", '<w:spacing w:after="480"/><w:jc w:val="center"/>', '<w:b/><w:sz w:val="56"/>') +
     style("Heading1", "heading 1", '<w:keepNext/><w:spacing w:before="480" w:after="240"/><w:outlineLvl w:val="0"/>', '<w:b/><w:sz w:val="40"/>') +
     style("Heading2", "heading 2", '<w:keepNext/><w:spacing w:before="360" w:after="160"/><w:outlineLvl w:val="1"/>', '<w:b/><w:sz w:val="32"/>') +
@@ -215,6 +223,7 @@ export function buildDocx(title: string, parts: DocxPart[], r: Resolve & { pictu
           '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>' +
           '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>' +
           '<Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>' +
+          (footer ? '<Override PartName="/word/footer.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>' : "") +
           '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>',
       },
       {
@@ -228,10 +237,11 @@ export function buildDocx(title: string, parts: DocxPart[], r: Resolve & { pictu
         path: "docProps/core.xml",
         data:
           '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/">' +
-          `<dc:title>${esc(title || parts[0]?.title || "Untitled")}</dc:title></cp:coreProperties>`,
+          `<dc:title>${esc(title || parts[0]?.title || "Untitled")}</dc:title>${settings?.author ? "<dc:creator>" + esc(settings.author) + "</dc:creator>" : ""}</cp:coreProperties>`,
       },
       { path: "word/document.xml", data: document },
-      { path: "word/styles.xml", data: styles },
+      { path: "word/styles.xml", data: settings ? styles.replace('w:line="300"', 'w:line="' + settings.spacing * 240 + '"').replace('w:after="160"', 'w:after="0"').replace('w:sz w:val="24"', 'w:sz w:val="' + settings.size * 2 + '"') : styles },
+      ...(footer ? [{ path: "word/footer.xml", data: '<w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:pPr><w:jc w:val="right"/></w:pPr><w:fldSimple w:instr="PAGE"/></w:p></w:ftr>' }] : []),
       { path: "word/numbering.xml", data: numbering },
       {
         path: "word/_rels/document.xml.rels",

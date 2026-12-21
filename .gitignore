@@ -34,3 +34,4 @@ apps/app/android-aside/
 apps/android/
 # The web app built for the Android app, by scripts/phone-web.mjs
 dist-phone/
+supabase/.temp/

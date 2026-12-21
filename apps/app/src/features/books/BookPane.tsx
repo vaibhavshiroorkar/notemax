@@ -1,3 +1,4 @@
+import { contents } from "@/features/export/formats";
 import { useEffect, useState, type CSSProperties } from "react";
 import { createNode, renameNode, setProp } from "@notemax/core";
 import { InlineNote } from "@/features/editor/InlineNote";
@@ -73,6 +74,7 @@ export function BookPane(props: PageProps) {
   }, [onStatus, onReady]);
 
   const total = book ? bookWords(book) : 0;
+  const [planning, plan] = useState(false);
   const [styling, setStyling] = useState(false);
 
   return (
@@ -109,6 +111,11 @@ export function BookPane(props: PageProps) {
           </button>
         </div>
       </div>
+      <div className="edition-row">
+        <button className="button" aria-expanded={planning} onClick={() => plan(!planning)}>Writing plan</button>
+        <button className="button" onClick={() => app.openOverlay("prepare-export", { id: node.id })}>Prepare export</button>
+      </div>
+      {planning && book && <WritingPlan {...props} />}
       {styling && <ChapterStyle node={node} workspaceDoc={workspaceDoc} />}
 
       <div className="book-description">
@@ -155,4 +162,31 @@ export function BookPane(props: PageProps) {
       </div>
     </article>
   );
+}
+
+function WritingPlan({ node, tree, workspaceDoc }: PageProps) {
+  const rows = contents(tree.items.get(node.id)!);
+  const words = rows.reduce((total, row) => total + (row.excluded ? 0 : row.item.words ?? 0), 0);
+  const target = Number(node.props.wordTarget || 0);
+  return <section className="writer-plan">
+    <div className="writer-fields">
+      <label>Word target<input type="number" min="0" value={target || ""} onChange={e => setProp(workspaceDoc, node.id, "wordTarget", Math.max(0, Number(e.target.value)) || null)} /></label>
+      <span>{words.toLocaleString()} manuscript words {target > 0 && <progress value={words} max={target} />}</span>
+    </div>
+    <p>Research and its subpages stay out of book exports and posts. Workspace backups keep them.</p>
+    {rows.map(({ item, title, level }) => <details key={item.id} style={{ marginLeft: Math.min(level, 5) * 12 }}>
+      <summary>{title} ({String(item.props.role || (level ? "section" : "chapter"))}, {String(item.props.revision || "Draft")})</summary>
+      <div className="writer-fields">
+        <label>Role<select value={String(item.props.role ?? "")} onChange={e => setProp(workspaceDoc, item.id, "role", e.target.value || null)}>
+          <option value="">{level ? "Section" : "Chapter"}</option>
+          {level ? <option value="scene">Scene break</option> : <><option value="front">Front matter</option><option value="back">Back matter</option></>}
+          <option value="research">Research</option>
+        </select></label>
+        <label>Status<select value={String(item.props.revision ?? "Draft")} onChange={e => setProp(workspaceDoc, item.id, "revision", e.target.value)}>
+          <option>Draft</option><option>Revising</option><option>Ready</option>
+        </select></label>
+        <label>Synopsis<input value={String(item.props.synopsis ?? "")} onChange={e => setProp(workspaceDoc, item.id, "synopsis", e.target.value || null)} /></label>
+      </div>
+    </details>)}
+  </section>;
 }

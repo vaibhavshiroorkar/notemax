@@ -4,6 +4,13 @@ Each release is tagged in git as `vX.Y.Z`.
 
 ## Unreleased
 
+## 0.124.0 (2026-12-21)
+
+- Choose Prepare export on a note or book. Review selected sections, check for missing pictures and save an EPUB, a Word manuscript or a PDF through Print.
+- Add a pen name, subtitle, cover and language to an ebook. Subtopics now sit inside chapters with nested links in the contents.
+- Open Writing plan on a book to set a word target, track revisions and keep a synopsis for each chapter. Mark research to leave it and its subpages out of book downloads and posts. Backups still include it.
+- Select multiple notes in the sidebar and choose Make a book to order and move them together.
+
 - Each release is now also a GitHub Release with the Android APK attached, so Obtainium can follow https://github.com/vaibhavshiroorkar/notemax. `pnpm release` makes it last, after the website. The website copy and the in-app update notice are unchanged.
 - Fixed: when the Notemax folder in Drive could not be found because the device was offline, sync said the folder was in the trash or gone. Now it shows Offline and looks again once the network is back. Other errors show Drive's own message.
 - Security: the `google-token` server function now refuses anyone not signed in to Notemax. Before, the public key built into the app was enough to call it. Already deployed. If the app is refused, it asks you to sign in again instead of showing an error.

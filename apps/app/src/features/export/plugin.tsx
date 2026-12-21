@@ -1,3 +1,4 @@
+import { MakeBook, Prepare } from "./Prepare";
 import type { TreeNode } from "@notemax/core";
 import type { AppContext, ContextMenuItem, ContextTarget, Plugin } from "@/plugins/types";
 import { openContextMenu } from "@/ui/ContextMenu";
@@ -58,6 +59,7 @@ export const downloadsPlugin: Plugin = {
   name: "Downloads",
   description: "Save pages as text, Markdown, Word, PDF, EPUB and more, or everything at once",
   exporters: PAGE_FORMATS,
+  overlays: [{ id: "prepare-export", component: Prepare }, { id: "make-book", component: MakeBook }],
   settings: [{ id: "downloads", order: 60, group: "Your data", title: "Downloads", about: "Download a page from its menu (right click it in the sidebar), or with Ctrl+Shift+E.", icon: "download", keywords: ["export", "save", "markdown", "pdf", "word", "epub", "backup"], component: DownloadsSection }],
   options: [
     {
@@ -69,6 +71,11 @@ export const downloadsPlugin: Plugin = {
     },
   ],
   commands: [
+    {
+      id: "downloads.prepare", title: "Prepare export", readsText: true,
+      when: app => ["book", "note"].includes(app.tree.byId.get(app.activeId ?? "")?.kind ?? ""),
+      run: app => app.openOverlay("prepare-export", { id: app.activeId }),
+    },
     {
       id: "downloads.page",
       title: "Download this page",
@@ -96,6 +103,18 @@ export const downloadsPlugin: Plugin = {
     },
   ],
   contextMenu: [
+    {
+      id: "downloads.prepare", title: "Prepare export", group: "share", targets: ["page","download"], readsText: true,
+      when: target => ["book","note"].includes(nodeOf(target)?.kind ?? ""),
+      run: (target, app) => app.openOverlay("prepare-export", { id: nodeOf(target)?.id }),
+    },
+    {
+      id: "downloads.makeBook", title: "Make a book", group: "edit", targets: ["pages"],
+      when: target => target.type === "pages" && target.nodes.every(n => n.kind === "note" && !target.nodes.some(p => p.id === n.parentId)),
+      run: (target, app) => {
+        if (target.type === "pages") app.openOverlay("make-book", { ids: target.nodes.map(n => n.id) });
+      },
+    },
     { id: "downloads.formats", title: "Formats", group: "formats", targets: ["download"], items: formatItems },
     {
       id: "downloads.as",

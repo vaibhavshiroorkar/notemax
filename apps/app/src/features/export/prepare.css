@@ -1,0 +1,22 @@
+.dialog.prepare {width:min(44rem,94vw)}
+.prepare .dialog-body {display:flex;flex-direction:column;gap:14px;max-height:88dvh;overflow:auto}
+.edition-content {display:flex;flex-direction:column;gap:12px;overflow:auto;padding:3px}
+.edition-content > * {flex-shrink:0}
+.edition-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:12px}
+.edition-row {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.edition-row > :first-child {flex:1;overflow-wrap:anywhere}
+.prepare label,.writer-fields label {font-size:14px;line-height:1.6;min-width:0}
+.prepare :is(input:not([type=checkbox]),select),.writer-fields :is(input,select) {
+  display:block;width:100%;border:1px solid var(--border);border-radius:6px;padding:8px;background:var(--hover);color:var(--text);font:inherit
+}
+.prepare .edition-row select {width:auto;max-width:65%}
+.prepare iframe {background:white;border:0;border-radius:5px;width:100%;height:45dvh}
+.prepare p {margin:0;color:var(--muted);font-size:14px}
+.prepare .dialog-actions {flex-wrap:wrap}
+.writer-fields {display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin:8px 0}
+.writer-fields label:last-child {flex:1;min-width:10rem}
+.writer-plan {padding:10px 0;border-bottom:1px solid var(--border)}
+.writer-plan summary {cursor:pointer}
+
+.edition-form {display:flex;flex-direction:column;gap:12px;min-width:0;padding:0;margin:0;border:0}
+.prepare input[type=checkbox] {accent-color:var(--accent)}

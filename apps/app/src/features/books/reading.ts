@@ -84,7 +84,7 @@ export interface Stop {
 }
 
 /** A page in a book left without a number, like a prologue or an interlude. The chapters around it count on as if it were not there. */
-export const isUnnumbered = (item: TreeItem | TreeNode) => item.props.unnumbered === true;
+export const isUnnumbered = (item: TreeItem | TreeNode) => item.props.unnumbered === true || ["front", "back", "research"].includes(String(item.props.role));
 
 /** The chapters as Next and Previous walk them. Subtopics are read inside their chapter's page. */
 export function chapterStops(book: TreeItem): Stop[] {

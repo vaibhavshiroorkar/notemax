@@ -32,6 +32,11 @@ What may sit inside what is one rule in `packages/core/src/workspace.ts` (`holds
 
 ## Books
 
+- Select several notes in the sidebar and choose Make a book. Review the order before moving the notes and their subpages.
+- Writing plan tracks a word target, chapter status and synopses. Research stays out of book downloads and community posts. This does not restrict workspace access, individual page downloads or backups.
+- Choose Prepare export on a book or from a note's menu. Select sections and preview a copy for EPUB, Word or Print. Save as PDF depends on the system print dialog. Use a desktop browser for PDF from Android.
+- Export preferences stay on this device. Choose a cover and sample selection for each copy. The preview shows reading order. Word and Print handle final pagination.
+
 - A book page lists its chapters four ways: Chapters, Outline, Previews or Full text (the whole book as one page to read or write).
 - Chapters hold numbered subtopics (6.1, 6.2.1) written inside the chapter's page.
 - A book chooses what to call its chapters (Part, Lesson, or no word) and how to number them (1 2 3, I II III, or none).

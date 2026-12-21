@@ -1,6 +1,6 @@
 import type { Asset, TreeItem, TreeNode } from "@notemax/core";
 import type { AppContext, Exporter } from "@/plugins/types";
-import { chapterStops, subtopicsOf } from "@/features/books/reading";
+import { chapterStops, subtopicsOf, chapterWordOf } from "@/features/books/reading";
 import { registry } from "@/plugins/registry";
 import { dataUrl, extOf, isWritten, loadBody, loadPictures, resolver } from "./content";
 // The Word and EPUB writers load on the first download in those formats, not at start.
@@ -16,6 +16,37 @@ export interface Part {
   body: DocNode;
   /** 0 for a chapter right in the book, 1 for one inside a part, and so on. A part's body is its description. */
   level?: number;
+  scene?: boolean;
+}
+
+export interface Selection {
+  skip: Set<string>;
+  description: boolean;
+  subpages: boolean;
+}
+
+export function contents(root: TreeItem, selection?: Selection) {
+  const rows: { item: TreeItem; level: number; title: string; excluded: boolean; research: boolean }[] = [];
+  const append = (item: TreeItem, level: number, label: string) => {
+    const parent = level ? parents[level - 1] : undefined;
+    const research = !!parent?.research || item.props.role === "research";
+    const excluded = research || !!parent?.excluded || !!selection?.skip.has(item.id);
+    const prefix = root.kind === "book" && !level && label ? [chapterWordOf(root), label].filter(Boolean).join(" ") : label;
+    const title = (prefix ? prefix + " " : "") + (item.title || "Untitled");
+    const row = { item, level, title, excluded, research };
+    parents[level] = row;
+    rows.push(row);
+  };
+  const parents: typeof rows = [];
+  if (root.kind === "book") {
+    for (const { item, label } of chapterStops(root)) {
+      append(item, 0, label);
+      for (const sub of subtopicsOf(item, label)) append(sub.item, sub.depth, sub.label);
+    }
+  } else if (selection?.subpages) {
+    for (const sub of subtopicsOf(root, undefined)) append(sub.item, sub.depth - 1, sub.label);
+  }
+  return rows;
 }
 
 const EMPTY: DocNode = { type: "doc", content: [] };
@@ -33,17 +64,20 @@ async function boardPicture(id: string, app: AppContext): Promise<Asset | null> 
  * description, then its chapters and subtopics. Boards become pictures,
  * unless `boards` is false, as for a community post, which cannot carry them.
  */
-export async function partsOf(node: TreeNode, app: AppContext, { boards = true } = {}): Promise<{ title: string; parts: Part[]; made: Map<string, Asset> }> {
+export async function partsOf(node: TreeNode, app: AppContext, { boards = true, selection }: { boards?: boolean; selection?: Selection } = {}): Promise<{ title: string; parts: Part[]; made: Map<string, Asset> }> {
   const title = node.title || (node.kind === "book" ? "Untitled book" : "Untitled");
   const made = new Map<string, Asset>();
   const book = app.tree.items.get(node.id);
-  if (node.kind !== "book" || !book) return { title, parts: [{ id: node.id, body: await loadBody(node.id, app.workspace) }], made };
+  if (!book || registry.hidesText(node)) throw new Error("Open the page before exporting it.");
   const parts: Part[] = [];
   // The book's description comes before the first chapter.
-  const intro = await loadBody(book.id, app.workspace);
-  if (isWritten(intro)) parts.push({ id: book.id, body: intro });
+  if (node.kind !== "book" || !selection || selection.description) {
+    const intro = await loadBody(book.id, app.workspace);
+    if (isWritten(intro) || node.kind !== "book") parts.push({ id: book.id, body: intro });
+  }
   const partOf = async (item: TreeItem, title: string, level: number) => {
     const part: Part = { id: item.id, title, body: EMPTY, level };
+    if (registry.hidesText(app.tree.byId.get(item.id))) throw new Error("Unlock or exclude " + title);
     if (item.kind === "note") part.body = await loadBody(item.id, app.workspace);
     else if (item.kind === "board" && boards) {
       const picture = await boardPicture(item.id, app);
@@ -55,11 +89,28 @@ export async function partsOf(node: TreeNode, app: AppContext, { boards = true }
     }
     return part;
   };
-  for (const { item, label } of chapterStops(book)) {
-    parts.push(await partOf(item, item.title || "Untitled", 0));
-    // Subtopics follow their chapter, a heading level further in.
-    for (const sub of subtopicsOf(item, label)) parts.push(await partOf(sub.item, sub.item.title || "Untitled", sub.depth));
+  for (const row of contents(book, selection)) {
+    if (row.excluded) continue;
+    const scene = row.level > 0 && row.item.props.role === "scene";
+    const part = await partOf(row.item, selection ? row.title : row.item.title || "Untitled", row.level);
+    if (scene) {
+      part.title = undefined;
+      part.scene = true;
+      part.body = { ...part.body, content: [{ type: "horizontalRule" }, ...(part.body.content ?? [])] };
+    }
+    parts.push(part);
   }
+  if (node.kind === "book" || selection) {
+    const publicIds = new Set(parts.filter(p => !p.scene).map(p => p.id));
+    const redact = (child: DocNode) => {
+      if (child.type === "wikiLink" && !publicIds.has(String(child.attrs?.targetId))) {
+        child.attrs = { label: "[reference]", targetId: "" };
+      }
+      child.content?.forEach(redact);
+    };
+    parts.forEach(p => redact(p.body));
+  }
+  if (!parts.length) throw new Error("Select at least one section.");
   return { title, parts, made };
 }
 
@@ -107,7 +158,7 @@ async function htmlPage(node: TreeNode, app: AppContext, forPrint = false) {
     parts
       .map((part) => {
         const h = `h${headingLevel(part)}`;
-        return part.title ? `<section class="chapter"><${h}>${escapeHtml(part.title)}</${h}>\n${toHtml(part.body.content ?? [], r)}</section>` : toHtml(part.body.content ?? [], r);
+        return part.title ? `<section class="${part.level ? "subtopic" : "chapter"}"><${h}>${escapeHtml(part.title)}</${h}>\n${toHtml(part.body.content ?? [], r)}</section>` : toHtml(part.body.content ?? [], r);
       })
       .join("\n");
   const page = htmlDocument(title, body);
@@ -116,7 +167,7 @@ async function htmlPage(node: TreeNode, app: AppContext, forPrint = false) {
 }
 
 /** Word and EPUB take only some picture types; others are drawn into a PNG. */
-async function asPng(asset: Asset): Promise<{ bytes: Uint8Array; type: string; width: number; height: number }> {
+export async function asPng(asset: Asset): Promise<{ bytes: Uint8Array; type: string; width: number; height: number }> {
   const bitmap = await createImageBitmap(new Blob([asset.bytes as BlobPart], { type: asset.type }));
   const { width, height } = bitmap;
   if (["image/png", "image/jpeg", "image/gif"].includes(asset.type)) {
@@ -148,7 +199,7 @@ async function word(node: TreeNode, app: AppContext) {
   }
   const r = { ...resolver(app.tree), picture: (id: string) => ready.get(id) ?? null };
   const { buildDocx } = await import("./docx");
-  return buildDocx(title, parts.map((part) => ({ title: part.title, nodes: part.body.content ?? [] })), r);
+  return buildDocx(title, parts.map((part) => ({ title: part.title, level: part.level, nodes: part.body.content ?? [] })), r);
 }
 
 async function ebook(node: TreeNode, app: AppContext) {
@@ -171,7 +222,7 @@ async function ebook(node: TreeNode, app: AppContext) {
     }
   }
   const r = resolver(app.tree, (id) => paths.get(id) ?? null);
-  const chapters = parts.map((part) => ({ title: part.title ?? title, html: toHtml(part.body.content ?? [], r) }));
+  const chapters = parts.map((part) => ({ title: part.title ?? title, level: part.level, scene: part.scene, html: toHtml(part.body.content ?? [], r) }));
   const { buildEpub } = await import("./epub");
   return buildEpub(title, "", chapters, images);
 }
