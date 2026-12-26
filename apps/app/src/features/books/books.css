@@ -61,8 +61,6 @@
   padding-left: calc(var(--depth, 0) * 24px);
 }
 
-
-
 .chapter:hover {
   background: var(--hover);
 }
@@ -168,7 +166,7 @@
   padding-left: calc(30px + 1.5em + (var(--depth, 1) - 1) * 14px);
 }
 
-.chapter-row {
+.book-panel-chapters .chapter-row {
   display: flex;
   align-items: baseline;
   gap: 8px;
@@ -183,89 +181,6 @@
   margin: 4px 8px;
   color: var(--muted);
   font-size: 13px;
-}
-
-/* Next and previous at the end of a chapter or subtopic. */
-.chapter-footer {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-  margin-top: 48px;
-}
-
-.chapter-step {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-  padding: 12px 14px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  text-align: left;
-}
-
-/* The arrow points the way the button goes, big enough to read at a glance. */
-.chapter-step > svg {
-  flex-shrink: 0;
-  width: 20px;
-  height: 20px;
-  color: var(--muted);
-  transition: transform 0.15s;
-}
-
-.chapter-step[data-step="previous"]:hover > svg {
-  transform: translateX(-3px);
-}
-
-.chapter-step[data-step="next"]:hover > svg {
-  transform: translateX(3px);
-}
-
-.chapter-step-text {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.chapter-step[data-step="next"] {
-  grid-column: 2;
-  text-align: right;
-}
-
-.chapter-step[data-step="next"] .chapter-step-text {
-  align-items: flex-end;
-}
-
-.chapter-step:hover {
-  background: var(--hover);
-}
-
-.chapter-step:hover > svg {
-  color: var(--text);
-}
-
-.chapter-step-hint {
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.chapter-step-title {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.chapter-step .chapter-number {
-  min-width: 0;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .chapter-step > svg {
-    transition: none;
-  }
 }
 
 /* Previous and next chapter beside the book line at the top of a chapter. */
@@ -337,7 +252,9 @@
 
 /* The words of a chapter's place in its book, beside the book's name. */
 .note-book-where {
-  flex: none;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -365,6 +282,7 @@
 }
 
 .whole-title input {
+  padding: 0;
   flex: 1;
   min-width: 0;
   border: none;
@@ -375,7 +293,6 @@
   font-size: 22px;
   font-weight: 700;
 }
-
 
 .whole-title > svg {
   color: var(--muted);
@@ -405,14 +322,14 @@
 .inline-subtopics {
   display: flex;
   flex-direction: column;
-  gap: 24px;
-  margin-top: 32px;
+  gap: 16px;
+  margin-top: 16px;
 }
 
 .inline-subtopic {
   padding-left: calc((var(--depth, 1) - 1) * 24px);
   /* A line above each subtopic parts it from the text before it. */
-  padding-top: 20px;
+  padding-top: 16px;
   border-top: 1px solid var(--border);
   /* Clear of the sticky book bar when the sidebar jumps here. */
   scroll-margin-top: 64px;
@@ -431,6 +348,24 @@
 
 .add-subtopic {
   align-self: flex-start;
+}
+
+.add-subtopic:not(.button) {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 0;
+  font: 13px system-ui, sans-serif;
+  color: var(--muted);
+}
+
+.add-subtopic:not(.button) svg {
+  width: 12px;
+  height: 12px;
+}
+
+.add-subtopic:not(.button):hover {
+  color: var(--text);
 }
 
 .inline-subtopic-title {
@@ -466,7 +401,7 @@
 
 /* With its subtopics below, the chapter's own text needs no room to click into. */
 .note:has(> .inline-subtopics) > .editor .ProseMirror {
-  min-height: 4em;
+  min-height: 2em;
 }
 
 /* Previews: each chapter's first lines under its title. */

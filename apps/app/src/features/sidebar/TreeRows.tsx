@@ -11,7 +11,7 @@ import { isJournal } from "@/features/dates/journal";
 import { dragRowMenu } from "@/ui/ContextMenu";
 import { Icon } from "@/ui/Icon";
 import { dragged, endDrag, placementFor, startDrag, zoneFor, type Placement, type Zone } from "./drag";
-import { collapsed, dropTarget, editingId, listedOnRight, markedId, selection, sidebarView, sortItems, toggleCollapsed } from "./state";
+import { collapsed, createTarget, openJournals, dropTarget, editingId, listedOnRight, markedId, selection, sidebarView, sortItems, toggleCollapsed } from "./state";
 
 /**
  * Actions the rows share. The sidebar makes it once, so it never changes and
@@ -28,8 +28,7 @@ export interface RowContext {
   drop(placement: Placement): void;
   /** Moves a page into `parentId`, before `nextId` or at the end, as dragging a subtopic does. */
   move(id: string, parentId: string, nextId: string | null): void;
-  /** Right click on a row, or its ... button, which passes `inside` so Create makes the page inside it. */
-  menu(id: string, event: MouseEvent, inside?: boolean): void;
+  menu(id: string, event: MouseEvent): void;
 }
 
 export function Rows({ items, depth, ctx }: { items: readonly TreeItem[]; depth: number; ctx: RowContext }) {
@@ -112,9 +111,11 @@ const setDropTarget = (id: string, zone: Zone) => {
 // Memoized: the tree keeps unchanged items as the same objects, so a row redraws
 // only when its own item, or something inside it, changed.
 const Row = memo(function Row({ item, depth, ctx }: { item: TreeItem; depth: number; ctx: RowContext }) {
-  const open = useSelect(collapsed, (closed) => !closed.has(item.id));
+  const journal = isJournal(item);
+  const open = useSelect(journal ? openJournals : collapsed, (ids) => ids.has(item.id) === journal);
   const editing = useSelect(editingId, (id) => id === item.id);
   const current = useSelect(markedId, (id) => id === item.id);
+  const destination = useSelect(createTarget, (id) => id === item.id);
   const selected = useSelect(selection, (picked) => picked.has(item.id));
   // A picked row fades with the one being dragged, since they all move together.
   const isDragged = useSelect(dragged, (d) => !!d && (d.id === item.id || (selected && selection.get().has(d.id))));
@@ -145,7 +146,7 @@ const Row = memo(function Row({ item, depth, ctx }: { item: TreeItem; depth: num
         data-drop={dropZone}
         data-dragging={isDragged || undefined}
         aria-current={current ? "page" : undefined}
-        aria-selected={selected || undefined}
+        aria-selected={selected || (destination && item.kind === "folder") || undefined}
         style={{ paddingLeft: 4 + depth * 14 }}
         // Off while naming, so selecting text in the name box does not start a drag.
         draggable={!editing}
@@ -182,7 +183,7 @@ const Row = memo(function Row({ item, depth, ctx }: { item: TreeItem; depth: num
             data-icon={item.kind !== "folder" || undefined}
             aria-expanded={open}
             aria-label={open ? `Collapse ${title}` : `Expand ${title}`}
-            onClick={() => toggleCollapsed(item.id)}
+            onClick={() => toggleCollapsed(item)}
           >
             {/* A page with pages inside keeps its icon, and shows the arrow while pointed at. */}
             {item.kind !== "folder" && <Icon name={isJournal(item) ? "calendar" : item.kind === "note" ? "note" : registry.iconOf(item.kind)} />}
@@ -202,7 +203,7 @@ const Row = memo(function Row({ item, depth, ctx }: { item: TreeItem; depth: num
             className="row-title"
             aria-expanded={open}
             title="Double-click or F2 to rename"
-            onClick={(event) => ctx.pick(item, event) || toggleCollapsed(item.id)}
+            onClick={(event) => ctx.pick(item, event) || toggleCollapsed(item)}
             {...renameHere(item.id)}
           >
             <span>{title}</span>
@@ -254,7 +255,7 @@ const Row = memo(function Row({ item, depth, ctx }: { item: TreeItem; depth: num
             </button>
           )}
           {/* The page menu, with Move to trash in it. On a phone it is the way to the menu, since a long press drags. */}
-          <button className="icon-button row-action" aria-label={`More for ${title}`} aria-haspopup="menu" title="More" onClick={(event) => ctx.menu(item.id, event, true)}>
+          <button className="icon-button row-action" aria-label={`More for ${title}`} aria-haspopup="menu" title="More" onClick={(event) => ctx.menu(item.id, event)}>
             <Icon name="more" />
           </button>
         </span>

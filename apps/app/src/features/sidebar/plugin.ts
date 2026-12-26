@@ -1,9 +1,8 @@
 import { isJournal } from "@/features/dates/journal";
-import { titleMatches } from "@notemax/core";
 import type { Plugin } from "@/plugins/types";
 import { SIDEBAR, SIDE_PANEL, sidePanelWidth, sidebarWidth } from "@/ui/layout";
 import { PAGE_MENU, SORT_CHOICES } from "./menu";
-import { titleQuery } from "./state";
+import { sidebarQuery } from "./state";
 
 export const sidebarPlugin: Plugin = {
   id: "sidebar",
@@ -21,11 +20,6 @@ export const sidebarPlugin: Plugin = {
     },
   ],
   contextMenu: PAGE_MENU,
-  useSidebarFilter() {
-    const query = titleQuery.use()?.trim();
-    if (!query) return null;
-    return { label: `"${query}" in the title`, matches: (node) => titleMatches(node.title, query), clear: () => titleQuery.set(null) };
-  },
   commands: [
     { id: "sidebar.toggle", title: "Show or hide the sidebar", keywords: ["sidebar", "panel"], shortcut: "Mod+\\", run: (app) => app.toggleSidebar() },
     { id: "sidebar.toggle-right", title: "Show or hide the right sidebar", keywords: ["chapters", "panel", "graph"], shortcut: "Mod+Shift+\\", run: (app) => app.toggleSidePanel() },
@@ -41,11 +35,11 @@ export const sidebarPlugin: Plugin = {
     },
     {
       id: "sidebar.search",
-      title: "Search page titles in the sidebar",
+      title: "Search pages in the sidebar",
       keywords: ["find", "filter", "search"],
       run(app) {
         app.showSidebar();
-        titleQuery.set(titleQuery.get() ?? "");
+        sidebarQuery.set(sidebarQuery.get() ?? "");
       },
     },
     {

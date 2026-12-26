@@ -45,7 +45,7 @@ export function InlineSubtopics({
   // A few open at once. Past that each editor loads as it comes near, so a long chapter opens fast.
   const lazy = subtopics.length > LOAD_AT_ONCE;
   const add = adder ?? (
-    <button className="button add-subtopic" onClick={() => onOpen(createNode(workspaceDoc, "note", hostId))}>
+    <button className="add-subtopic" onClick={() => onOpen(createNode(workspaceDoc, "note", hostId))}>
       <Icon name="plus" />
       <span>Add subtopic</span>
     </button>

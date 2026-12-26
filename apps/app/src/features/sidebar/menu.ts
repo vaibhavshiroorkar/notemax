@@ -1,13 +1,12 @@
-import { createNode, holds, moveNodes, setProp, type NodeKind, type SortOrder, type Tree, type TreeNode } from "@notemax/core";
+import { setProp, type SortOrder, type TreeNode } from "@notemax/core";
 import { openBeside } from "@/app/tabs";
-import { bookOf } from "@/features/books/reading";
+import { createInside, creationLabel, fitsInside } from "./creation";
 import { OPEN_FILE_ITEMS } from "@/features/open-files/plugin";
 import { isTauri } from "@/platform/platform";
 import { registry } from "@/plugins/registry";
-import type { AppContext, ContextMenuItem, ContextTarget, PageSetup } from "@/plugins/types";
-import { clearSelection, editingId, expand } from "./state";
+import type { AppContext, ContextMenuItem, ContextTarget } from "@/plugins/types";
+import { clearSelection, editingId } from "./state";
 import { copyText } from "@/ui/clipboard";
-import { addPage } from "@/data/addPage";
 
 const nodeOf = (target: ContextTarget): TreeNode | null => (target.type === "page" ? target.node : null);
 const isPage = (target: ContextTarget) => !!nodeOf(target) && nodeOf(target)!.kind !== "folder";
@@ -27,64 +26,22 @@ function renamePage(app: AppContext, id: string) {
 /** In a Create flyout, "New note" reads "Note". */
 const kindTitle = (label: string) => label.replace(/^New (\w)/, (_, first: string) => first.toUpperCase());
 
-/** Whether a new page of this kind may go where `node` is. Folders only sit at the top or in folders, and nothing in a book is a book or folder. */
-function fitsBeside(tree: Tree, node: TreeNode, kind: NodeKind): boolean {
-  const parent = tree.byId.get(node.parentId);
-  if (!parent) return true;
-  if (kind === "folder") return parent.kind === "folder";
-  if (kind === "book") return parent.kind !== "book" && !bookOf(tree, parent.id);
-  return holds(parent.kind, kind);
-}
-
-/** Makes a page of `kind` right after `node`, then opens it, or names it in its row when it is a folder. */
-function makeBeside(app: AppContext, node: TreeNode, kind: NodeKind, setup?: PageSetup) {
-  const siblings = app.tree.byId.has(node.parentId) ? (app.tree.items.get(node.parentId)?.children ?? []) : app.tree.top;
-  const next = siblings[siblings.findIndex((item) => item.id === node.id) + 1];
-  let id = "";
-  app.doc.transact(() => {
-    id = createNode(app.doc, kind, node.parentId);
-    setup?.(app.doc, id);
-    moveNodes(app.doc, [id], node.parentId, next?.id ?? null);
-  });
-  if (kind === "folder") editingId.set(id);
-  else app.open(id);
-}
-
-/** Whether `parent` may hold a new page of this kind. Folders only go in folders: a folder inside a note has nothing to sort. */
-const fitsInside = (parent: TreeNode, kind: NodeKind) => holds(parent.kind, kind) && (kind !== "folder" || parent.kind === "folder");
-
-/** Makes a page of `kind` inside `parent`, at the end, then opens it, or names it in its row when it is a folder. */
-function makeInside(app: AppContext, parent: TreeNode, kind: NodeKind, setup?: PageSetup) {
-  expand(parent.id);
-  const id = addPage(app.doc, kind, parent.id, "", setup);
-  if (kind === "folder") editingId.set(id);
-  else app.open(id);
-}
-
-/**
- * Create: every kind of page, made and opened. From a row's right-click menu
- * it goes right after that row; from the row's ... button, inside it; on
- * empty space, at the end of the top level.
- */
+/** A page menu always targets that page. Empty sidebar space targets the top level. */
 function createKinds(target: ContextTarget, app: AppContext): ContextMenuItem[] {
   const node = nodeOf(target);
-  const inside = target.type === "page" && !!target.inside;
   const on = node ? "page" : "sidebar";
   return registry
     .kinds()
-    .filter(({ kind }) => !node || (inside ? fitsInside(node, kind) : fitsBeside(app.tree, node, kind)))
-    .map(({ id: entry, kind, label, icon, setup }) => ({
-      id: `${on}.new.${entry ?? kind}`,
+    .filter(({ kind }) => !node || fitsInside(app.tree, node, kind))
+    .map((info) => ({
+      id: `${on}.new.${info.id ?? info.kind}`,
       inside: "new" as const,
-      title: kindTitle(label),
-      icon,
+      title: kindTitle(creationLabel(node, info)),
+      icon: info.icon,
       group: "create",
       targets: [on] as ("page" | "sidebar")[],
       run(_target: ContextTarget, app: AppContext) {
-        if (node) return inside ? makeInside(app, node, kind, setup) : makeBeside(app, node, kind, setup);
-        // A folder has no page; it is named in its row instead.
-        if (kind === "folder") editingId.set(addPage(app.doc, "folder"));
-        else app.create(kind, setup);
+        createInside(app, info.kind, node?.id, info.setup);
       },
     }));
 }

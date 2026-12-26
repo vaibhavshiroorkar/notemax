@@ -4,6 +4,13 @@ Each release is tagged in git as `vX.Y.Z`.
 
 ## Unreleased
 
+## 0.124.1 (2026-12-27)
+
+- Search in the sidebar or with Ctrl+K. Combine words from titles and note text with #tags. Results highlight matches and show the full folder path.
+- Right-click a page or select it in the sidebar to create items inside it. Uncheck the location in the Create menu to add an item at the top level.
+- Journals start closed in the sidebar each session.
+- Chapter navigation stays at the top of the page. The writing area has fewer controls and more consistent spacing.
+
 ## 0.124.0 (2026-12-21)
 
 - Choose Prepare export on a note or book. Review selected sections, check for missing pictures and save an EPUB, a Word manuscript or a PDF through Print.

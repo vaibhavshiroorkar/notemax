@@ -21,27 +21,29 @@ export function ChapterNav({ tree, chapterId: id, onOpen }: { tree: Tree; chapte
         <Icon name="book" />
         <span>{book.title || "Untitled book"}</span>
       </button>
-      {where && <span className="note-book-where">{where}</span>}
-      <span className="note-book-steps">
-        <button
-          className="icon-button"
-          aria-label="Previous chapter"
-          title={previous ? `Previous: ${named(previous)}` : "This is the first"}
-          disabled={!previous}
-          onClick={() => previous && onOpen(previous.item.id)}
-        >
-          <Icon name="arrow-left" />
-        </button>
-        <button
-          className="icon-button"
-          aria-label="Next chapter"
-          title={next ? `Next: ${named(next)}` : "This is the last"}
-          disabled={!next}
-          onClick={() => next && onOpen(next.item.id)}
-        >
-          <Icon name="arrow-right" />
-        </button>
-      </span>
+      {stops.length > 1 && where && <span className="note-book-where">{where}</span>}
+      {(previous || next) && (
+        <span className="note-book-steps">
+          <button
+            className="icon-button"
+            aria-label="Previous chapter"
+            title={previous ? `Previous: ${named(previous)}` : "This is the first"}
+            disabled={!previous}
+            onClick={() => previous && onOpen(previous.item.id)}
+          >
+            <Icon name="arrow-left" />
+          </button>
+          <button
+            className="icon-button"
+            aria-label="Next chapter"
+            title={next ? `Next: ${named(next)}` : "This is the last"}
+            disabled={!next}
+            onClick={() => next && onOpen(next.item.id)}
+          >
+            <Icon name="arrow-right" />
+          </button>
+        </span>
+      )}
     </nav>
   );
 }

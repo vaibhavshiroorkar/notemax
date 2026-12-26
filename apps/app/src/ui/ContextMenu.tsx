@@ -63,7 +63,7 @@ const expand = (items: ContextMenuItem[], target: ContextTarget, app: AppContext
   items.flatMap((item) => (item.items ? item.items(target, app) : [item]));
 
 /** The menu for a page, from its row in a list, its dot in the graph and so on. */
-export const pageMenu = (node: TreeNode | undefined, inside?: boolean) => contextMenuHandler(() => (node ? { type: "page", node, inside } : null));
+export const pageMenu = (node: TreeNode | undefined) => contextMenuHandler(() => (node ? { type: "page", node } : null));
 
 /**
  * For rows that drag and have a ... button: on a touch-only screen a long

@@ -67,7 +67,8 @@ import {
 import "./app.css";
 import { KeyboardBar } from "@/features/editor/KeyboardBar";
 import { isTypingTarget } from "@/ui/typing";
-import { addPage } from "@/data/addPage";
+import { createTarget } from "@/features/sidebar/state";
+import { createInside, fitsInside } from "@/features/sidebar/creation";
 import { PaneLoading } from "@/ui/Spinner";
 
 // Matches the breakpoint in app.css where the sidebars become overlays.
@@ -225,6 +226,7 @@ export function App() {
   treeNow.current = workspace.tree;
   const select = useCallback(
     (id: string, where?: { newTab?: boolean; fromTrash?: boolean }) => {
+      createTarget.set(null);
       const host = !where?.fromTrash && treeNow.current ? registry.hostOf(treeNow.current, id) : undefined;
       if (host) revealing.set(id);
       openPage(host ?? id, { newTab: where?.newTab, options: where?.fromTrash ? { fromTrash: true } : undefined });
@@ -312,6 +314,10 @@ export function App() {
       replacePage(activeId);
     }
   }, [activeId, selectedId, hostId]);
+  useLayoutEffect(() => {
+    const id = createTarget.get();
+    if (id && id !== activeId && (!treeNow.current || registry.hostOf(treeNow.current, id) !== activeId)) createTarget.set(null);
+  }, [activeId]);
   useReveal();
 
   const showLeft = sidebarOpen && !focusMode;
@@ -333,9 +339,9 @@ export function App() {
     activeId,
     open: select,
     create(kind: NodeKind, setup) {
-      const id = addPage(doc, kind, undefined, "", setup);
-      // A folder has no page; it is named in its sidebar row instead.
-      if (kind !== "folder") select(id);
+      const target = tree.items.get(createTarget.get() ?? "");
+      const parent = target && fitsInside(tree, target, kind) ? target : undefined;
+      createInside(app, kind, parent?.id, setup);
     },
     trash(ids) {
       const list = typeof ids === "string" ? [ids] : [...ids];

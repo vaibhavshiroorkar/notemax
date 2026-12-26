@@ -183,19 +183,8 @@ export interface TextMatch {
   snippet: string;
 }
 
-/** Notes whose text has every word of the query, most mentions first. */
-export function searchText(tree: Tree, query: string, limit = 20): TextMatch[] {
-  const words = query.toLowerCase().split(/\s+/).filter((word) => word.length >= 2);
-  if (!words.length) return [];
-  const found: (TextMatch & { score: number })[] = [];
-  for (const [id, text] of texts) {
-    if (!tree.visible.has(id) || registry.hidesText(tree.byId.get(id))) continue;
-    const lower = text.toLowerCase();
-    if (!words.every((word) => lower.includes(word))) continue;
-    const score = words.reduce((sum, word) => sum + lower.split(word).length - 1, 0);
-    found.push({ id, snippet: snippetAt(text, lower.indexOf(words[0]), words[0].length), score });
-  }
-  return found.sort((a, b) => b.score - a.score).slice(0, limit);
+export function indexedText(tree: Tree, id: string) {
+  return tree.visible.has(id) && !registry.hidesText(tree.byId.get(id)) ? texts.get(id) : undefined;
 }
 
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

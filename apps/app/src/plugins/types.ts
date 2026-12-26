@@ -178,7 +178,7 @@ export interface AppContext {
   open(id: string, where?: { newTab?: boolean; fromTrash?: boolean }): void;
   /** Opens a plugin's view, like the graph, as a page. */
   openView(id: string, options?: Record<string, unknown>, where?: { newTab?: boolean }): void;
-  /** Adds a note, book or folder at the top level and opens it. */
+  /** Creates a page inside the sidebar selection when it can hold that kind. */
   create(kind: NodeKind, setup?: PageSetup): void;
   /** Moves one item or several to the trash and offers Undo for a few seconds. */
   trash(ids: string | readonly string[]): void;
@@ -392,8 +392,6 @@ export type ContextTarget =
   | {
       type: "page";
       node: TreeNode;
-      /** Opened from the row's ... button: Create then makes the page inside the row, not after it. */
-      inside?: boolean;
     }
   /** Several rows picked with Ctrl+click or Shift+click, in the order the sidebar shows them. */
   | { type: "pages"; nodes: TreeNode[] }

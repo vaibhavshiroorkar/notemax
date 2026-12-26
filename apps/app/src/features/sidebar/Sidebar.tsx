@@ -14,6 +14,7 @@ import { dragged, endDrag, useDragging } from "./drag";
 import { FilteredList } from "./FilteredList";
 import {
   clearSelection,
+  createTarget,
   dropTarget,
   editingId,
   expand,
@@ -23,7 +24,7 @@ import {
   selectedInOrder,
   selection,
   sidebarView,
-  titleQuery,
+  sidebarQuery,
   toggleSelected,
   topGroups,
 } from "./state";
@@ -35,7 +36,7 @@ import { FilterMenu } from "./FilterMenu";
 import { TrashBox } from "./TrashBox";
 import "./sidebar.css";
 import { isTypingTarget } from "@/ui/typing";
-import { addPage } from "@/data/addPage";
+import { createInside } from "./creation";
 
 /**
  * Arrow keys between rows, as in a file explorer: up and down, Right opens a
@@ -94,13 +95,22 @@ export function Sidebar({ app }: { app: AppContext }) {
   const endActive = useSelect(dropTarget, (target) => target?.id === ROOT && target.zone === "after");
   // The list of hooks never changes while the app runs, so they are called in the same order every time.
   const filters = registry.sidebarFilterHooks().flatMap((useFilter) => useFilter() ?? []);
+  const naming = editingId.use();
+  useLayoutEffect(() => {
+    if (!naming) return;
+    sidebarQuery.set(null);
+    filters.forEach((filter) => filter.clear());
+    for (const id of foldersAbove(tree, naming)) expand(tree.items.get(id));
+  }, [naming]);
   const overrides = shortcutOverrides.use();
   const settingsShortcut = registry.allCommands().find((command) => command.id === "settings.open");
   const settingsKeys = settingsShortcut && shortcutFor(settingsShortcut, overrides);
   const settingsTitle = settingsKeys ? `Settings (${formatShortcut(settingsKeys)})` : "Settings";
   const footerItems = registry.sidebarFooter();
   const sections = registry.sidebarSections();
-  const query = titleQuery.use();
+  const query = sidebarQuery.use();
+  const targetId = createTarget.use();
+  const target = targetId ? tree.items.get(targetId) : undefined;
   // Read so a new sort or grouping redraws the list.
   sidebarView.use();
 
@@ -111,32 +121,32 @@ export function Sidebar({ app }: { app: AppContext }) {
     () => ({
       tree: () => appRef.current.tree,
       rename: (id, title) => renameNode(doc, id, title),
-      select: (id, newTab) => appRef.current.open(id, newTab || sidebarOpens.get() === "new-tab" ? { newTab: true } : undefined),
+      select(id, newTab) {
+        appRef.current.open(id, newTab || sidebarOpens.get() === "new-tab" ? { newTab: true } : undefined);
+        createTarget.set(id);
+      },
       pick(item, event) {
+        createTarget.set(null);
         if (event.ctrlKey || event.metaKey) toggleSelected(item.id, markedId.get());
         else if (event.shiftKey) selectRange(appRef.current.tree, item.id, markedId.get());
         else {
           plainClick(item.id);
+          if (item.kind === "folder") createTarget.set(item.id);
           return false;
         }
         return true;
       },
       add(kind, parentId, setup) {
-        const id = addPage(doc, kind, parentId, "", setup);
-        expand(parentId);
-        // A note or book opens so its title can be typed. A folder has no page,
-        // so its name is typed in the sidebar row instead.
-        if (kind === "folder") editingId.set(id);
-        else appRef.current.open(id);
+        createInside(appRef.current, kind, parentId, setup);
       },
-      menu(id, event, inside) {
+      menu(id, event) {
         const tree = appRef.current.tree;
         // A right click on one of several picked rows acts on all of them.
         if (selection.get().size > 1 && selection.get().has(id)) {
           const nodes = selectedInOrder(tree).flatMap((picked) => tree.byId.get(picked) ?? []);
           return contextMenuHandler(() => ({ type: "pages", nodes }))(event);
         }
-        pageMenu(tree.byId.get(id), inside)(event);
+        pageMenu(tree.byId.get(id))(event);
       },
       drop({ parentId, index }) {
         const moving = dragged.get();
@@ -146,7 +156,7 @@ export function Sidebar({ app }: { app: AppContext }) {
         const group = selection.get().size > 1 && selection.get().has(moving.id) ? selectedInOrder(tree) : [moving.id];
         const nextId = childrenOf(tree, parentId).filter((item) => item.id !== moving.id)[index]?.id ?? null;
         moveNodes(doc, group, parentId, nextId);
-        expand(parentId);
+        expand(appRef.current.tree.items.get(parentId));
         endDrag();
       },
       move(id, parentId, nextId) {
@@ -181,7 +191,7 @@ export function Sidebar({ app }: { app: AppContext }) {
   const picked = selection.use().size > 0;
   useEffect(() => {
     if (!picked) return;
-    const onKey = (event: KeyboardEvent) => event.key === "Escape" && clearSelection();
+    const onKey = (event: KeyboardEvent) => event.key === "Escape" && clearSelection(); // Clear multi-selection.
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [picked]);
@@ -200,7 +210,8 @@ export function Sidebar({ app }: { app: AppContext }) {
   // Only when the page changes, so closing a folder by hand is left alone.
   useEffect(() => {
     if (!activeId) return;
-    expand(...foldersAbove(appRef.current.tree, activeId));
+    const tree = appRef.current.tree;
+    for (const id of foldersAbove(tree, activeId)) expand(tree.items.get(id));
     requestAnimationFrame(() => document.querySelector('.sidebar .row[aria-current="page"]')?.scrollIntoView({ block: "nearest" }));
   }, [activeId]);
 
@@ -246,17 +257,16 @@ export function Sidebar({ app }: { app: AppContext }) {
                 <div className="section-actions">
                   <button
                     className="icon-button"
-                    aria-label="Search titles"
+                    aria-label="Search pages"
                     aria-pressed={query !== null}
-                    title="Search titles"
-                    onClick={() => titleQuery.set(query === null ? "" : null)}
+                    title="Search pages"
+                    onClick={() => sidebarQuery.set(query === null ? "" : null)}
                   >
                     <Icon name="search" />
                   </button>
-                  {/* The title search counts as a filter too, but it shows its own box, so it does not light the funnel. */}
-                  <FilterMenu app={app} filtered={filters.length > (query?.trim() ? 1 : 0)} />
+                  <FilterMenu app={app} filtered={filters.length > 0} />
                   <OpenMenu app={app} />
-                  <AddMenu onAdd={(kind, setup) => ctx.add(kind, ROOT, setup)} />
+                  <AddMenu tree={tree} target={target} onAdd={ctx.add} />
                 </div>
               </header>
               {query !== null && (
@@ -264,17 +274,27 @@ export function Sidebar({ app }: { app: AppContext }) {
                   <Icon name="search" />
                   <input
                     type="search"
-                    placeholder="Search titles"
-                    aria-label="Search titles"
+                    placeholder="Titles, text or #tag"
+                    aria-label="Search pages"
                     autoFocus
                     value={query}
-                    onChange={(event) => titleQuery.set(event.target.value)}
-                    onKeyDown={(event) => event.key === "Escape" && titleQuery.set(null)}
+                    onChange={(event) => sidebarQuery.set(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.nativeEvent.isComposing) return;
+                      if (event.key === "Escape") sidebarQuery.set(null);
+                      if (event.key === "ArrowDown" || event.key === "Enter") {
+                        const first = event.currentTarget.closest("section")?.querySelector<HTMLButtonElement>(".result-title");
+                        if (!first) return;
+                        event.preventDefault();
+                        if (event.key === "Enter") first.click();
+                        else first.focus();
+                      }
+                    }}
                   />
                 </label>
               )}
-              {filters.length ? (
-                <FilteredList tree={tree} filters={filters} activeId={activeId} onSelect={app.open} onMenu={(id, event) => pageMenu(tree.byId.get(id))(event)} />
+              {filters.length || query?.trim() ? (
+                <FilteredList query={query?.trim() ?? ""} tree={tree} filters={filters} activeId={activeId} onSelect={ctx.select} onMenu={(id, event) => pageMenu(tree.byId.get(id))(event)} />
               ) : tree.top.length ? (
                 topGroups(tree).map((group) => (
                   <Fragment key={group.label ?? "all"}>

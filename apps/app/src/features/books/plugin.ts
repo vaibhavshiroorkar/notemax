@@ -2,7 +2,6 @@ import { ROOT, childrenOf, moveNode, setProp } from "@notemax/core";
 import type { AppContext, Plugin } from "@/plugins/types";
 import { BookPane } from "./BookPane";
 import { BookPanel } from "./BookPanel";
-import { ChapterFooter } from "./ChapterFooter";
 import { bookOf, chapterNumbersOf, chapterOf, chapterStops, hostChapter, isUnnumbered } from "./reading";
 import { PageWordCount } from "./WordCount";
 
@@ -24,7 +23,6 @@ export const booksPlugin: Plugin = {
   pageViews: [{ kind: "book", component: BookPane }],
   sidePanels: [{ id: "books.chapters", title: "Chapters", order: 10, when: (app) => !!bookOf(app.tree, app.activeId), component: BookPanel }],
   sideFooter: [{ id: "books.words", kinds: ["book", "note"], component: PageWordCount }],
-  pageFooter: [{ id: "books.steps", kinds: ["note"], component: ChapterFooter }],
   // A subtopic is read inside its chapter's page, so opening one opens the chapter there.
   hostOf: hostChapter,
   settings: [{ id: "books", order: 30, group: "Writing", title: "Books", icon: "book", keywords: ["chapters", "writing"] }],

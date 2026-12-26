@@ -66,6 +66,18 @@
   position: relative;
 }
 
+.create-location {
+  cursor: pointer;
+  color: var(--muted);
+}
+
+.create-location span {
+  max-width: 16ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .icon-title {
   display: flex;
   align-items: center;
@@ -78,6 +90,7 @@
 }
 
 .folder-name {
+  width: 100%;
   flex: 1;
   min-width: 0;
   padding: 1px 4px;
@@ -196,34 +209,28 @@
 
 /* With a pointer, the row's buttons take the place of its marks while pointed at. */
 .row-actions {
-  position: absolute;
-  top: 50%;
-  right: 0;
-  display: inline-flex;
-  visibility: hidden;
+  flex: none;
+  display: none;
   align-items: center;
   gap: 2px;
-  transform: translateY(-50%);
 }
 
 .row:hover > .row-actions,
 .row:focus-within > .row-actions {
-  visibility: visible;
+  display: inline-flex;
 }
 
 @media (hover: hover) {
   .row:hover > .row-end,
   .row:focus-within > .row-end {
-    visibility: hidden;
+    display: none;
   }
 }
 
 /* No hover on touch screens: the buttons stay in the row. */
 @media (hover: none) {
   .row-actions {
-    position: static;
-    visibility: visible;
-    transform: none;
+    display: inline-flex;
   }
 }
 
@@ -263,19 +270,42 @@
   font-size: 13px;
 }
 
-.row-where {
-  flex-shrink: 0;
-  max-width: 40%;
-  padding: 0 8px;
-  overflow: hidden;
-  color: var(--muted);
-  font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.result-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 6px 8px;
+  line-height: 1.4;
 }
 
-.row > span.row-title {
-  cursor: default;
+.result-title svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--muted);
+}
+
+.result-title > span {
+  min-width: 0;
+}
+
+.result-title strong,
+.result-title small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 400;
+}
+
+.result-title small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.result-title mark,
+.palette mark {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: inherit;
+  border-radius: 2px;
 }
 
 /* Rows out of view skip layout and paint until they scroll in. With thousands

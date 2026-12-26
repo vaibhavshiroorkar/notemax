@@ -1,6 +1,7 @@
 import { createPortal } from "react-dom";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { NodeKind } from "@notemax/core";
+import { ROOT, type Tree, type TreeItem, type NodeKind } from "@notemax/core";
+import { creationLabel, fitsInside } from "./creation";
 import { registry } from "@/plugins/registry";
 import type { KindInfo, PageSetup } from "@/plugins/types";
 import { Icon } from "@/ui/Icon";
@@ -15,8 +16,10 @@ import { useDismiss } from "@/ui/useDismiss";
  * off, so it is drawn as a popover above everything. A phone shows it inside
  * the menu instead.
  */
-export function AddMenu({ onAdd }: { onAdd(kind: NodeKind, setup?: PageSetup): void }) {
+export function AddMenu({ tree, target, onAdd }: { tree: Tree; target?: TreeItem; onAdd(kind: NodeKind, parentId: string, setup?: PageSetup): void }) {
   const [open, setOpen] = useState(false);
+  const [atRoot, setAtRoot] = useState(false);
+  const parent = atRoot ? undefined : target;
   const [others, setOthers] = useState(false);
   const wrapper = useRef<HTMLDivElement>(null);
   const first = useRef<HTMLButtonElement>(null);
@@ -50,23 +53,29 @@ export function AddMenu({ onAdd }: { onAdd(kind: NodeKind, setup?: PageSetup): v
 
   const pick = ({ kind, setup }: KindInfo) => {
     setOpen(false);
-    onAdd(kind, setup);
+    onAdd(kind, parent?.id ?? ROOT, setup);
   };
-  const kinds = registry.kinds();
+  const kinds = registry.kinds().filter(({ kind }) => !parent || fitsInside(tree, parent, kind));
   const main = kinds.filter((info) => !info.other);
   const rest = kinds.filter((info) => info.other);
 
   return (
     <div className="add-menu" ref={wrapper}>
-      <button className="icon-button" aria-label="Create" aria-haspopup="menu" aria-expanded={open} title="Create" onClick={() => setOpen(!open)}>
+      <button className="icon-button" aria-label="Create" aria-haspopup="menu" aria-expanded={open} title="Create" onClick={() => { setAtRoot(false); setOpen(!open); }}>
         <Icon name="plus" />
       </button>
       {open && (
         <div className="menu" role="menu">
+          {target && (
+            <label className="menu-item create-location" onMouseEnter={() => setOthers(false)}>
+              <input type="checkbox" checked={!atRoot} onChange={(event) => setAtRoot(!event.target.checked)} />
+              <span>Inside {target.title || "Untitled"}</span>
+            </label>
+          )}
           {main.map((info, i) => (
             <button key={info.id ?? info.kind} ref={i === 0 ? first : undefined} role="menuitem" className="menu-item" onClick={() => pick(info)} onMouseEnter={() => setOthers(false)}>
               <Icon name={info.icon} />
-              <span>{info.label}</span>
+              <span>{creationLabel(parent, info)}</span>
             </button>
           ))}
           {rest.length > 0 && (
@@ -104,7 +113,7 @@ export function AddMenu({ onAdd }: { onAdd(kind: NodeKind, setup?: PageSetup): v
                       {rest.map((info) => (
                         <button key={info.id ?? info.kind} role="menuitem" className="menu-item" onClick={() => pick(info)}>
                           <Icon name={info.icon} />
-                          <span>{info.label}</span>
+                          <span>{creationLabel(parent, info)}</span>
                         </button>
                       ))}
                     </div>

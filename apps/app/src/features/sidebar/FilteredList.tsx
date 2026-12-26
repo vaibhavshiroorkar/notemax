@@ -1,5 +1,9 @@
-import type { MouseEvent } from "react";
-import { ROOT, type Tree, type TreeItem, type TreeNode } from "@notemax/core";
+import { useMemo, type MouseEvent } from "react";
+import type { Tree, TreeItem } from "@notemax/core";
+import { Highlight, locationOf, parseQuery, searchPages } from "@/features/search/results";
+import { indexedText, indexVersion } from "@/features/search/text-index";
+import { clearSelection, createTarget, expand, sidebarQuery } from "./state";
+import { isJournal } from "@/features/dates/journal";
 import type { SidebarFilter } from "@/plugins/types";
 import { registry } from "@/plugins/registry";
 import { Icon } from "@/ui/Icon";
@@ -13,63 +17,69 @@ function inOrder(items: TreeItem[], out: TreeItem[] = []): TreeItem[] {
   return out;
 }
 
-const whereOf = (tree: Tree, item: TreeItem) => (item.parentId === ROOT ? "" : tree.items.get(item.parentId)?.title || "Untitled");
-
-/** Replaces the tree while a filter is on: one flat list, so matches deep in folders are not hidden. */
 export function FilteredList({
+  query,
   tree,
   filters,
   activeId,
   onSelect,
   onMenu,
 }: {
+  query: string;
   tree: Tree;
   filters: SidebarFilter[];
   activeId: string | null;
   onSelect(id: string): void;
   onMenu(id: string, event: MouseEvent): void;
 }) {
-  const matches = inOrder(tree.top).filter((item) => filters.every((filter) => filter.matches(item as TreeNode)));
+  const version = indexVersion.use();
+  const parsed = useMemo(() => parseQuery(query), [query]);
+  const results = useMemo(() => query ? searchPages(tree, parsed, indexedText)
+    : inOrder(tree.top).map((node) => ({ node, snippet: undefined })), [tree, query, parsed, version]);
+  const matches = results.filter(({ node }) => filters.every((filter) => filter.matches(node)));
+  const clear = () => {
+    sidebarQuery.set(null);
+    filters.forEach((filter) => filter.clear());
+  };
+  const choose = (item: TreeItem) => {
+    if (item.kind !== "folder") return onSelect(item.id);
+    clear();
+    clearSelection();
+    createTarget.set(item.id);
+    for (let parent: TreeItem | undefined = item; parent; parent = tree.items.get(parent.parentId)) expand(parent);
+    requestAnimationFrame(() => document.querySelector<HTMLElement>('.sidebar .row[aria-selected="true"] .row-title')?.focus());
+  };
 
   return (
     <>
       <div className="filter-bar" role="status">
         <span>
-          {matches.length} {matches.length === 1 ? "item" : "items"} with {filters.map((filter) => filter.label).join(" ")}
+          {matches.length} {matches.length === 1 ? "result" : "results"}
+          {filters.length > 0 && " with " + filters.map((filter) => filter.label).join(" ")}
         </span>
-        <button className="icon-button" aria-label="Clear filter" title="Show everything" onClick={() => filters.forEach((filter) => filter.clear())}>
+        <button className="icon-button" aria-label="Clear filter" title="Show everything" onClick={clear}>
           <Icon name="close" />
         </button>
       </div>
-      {matches.length ? (
-        <ul>
-          {matches.map((item) => {
-            const title = item.title || "Untitled";
-            const where = whereOf(tree, item);
-            return (
-              <li key={item.id}>
-                <div className="row" data-kind={item.kind} aria-current={item.id === activeId ? "page" : undefined} onContextMenu={(event) => onMenu(item.id, event)}>
-                  {item.kind === "folder" ? (
-                    // Folders have no page to open.
-                    <span className="row-title icon-title">
-                      <Icon name="folder" />
-                      <span>{title}</span>
-                    </span>
-                  ) : (
-                    <button className="row-title icon-title" onClick={() => onSelect(item.id)}>
-                      <Icon name={registry.iconOf(item.kind)} />
-                      <span>{title}</span>
-                    </button>
-                  )}
-                  {where && <span className="row-where">{where}</span>}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      ) : (
-        <p className="empty">Nothing matches.</p>
-      )}
+      <ul>
+        {matches.map(({ node, snippet }) => {
+          const where = locationOf(tree, node);
+          return (
+            <li key={node.id}>
+              <div className="row" data-kind={node.kind} aria-current={node.id === activeId ? "page" : undefined} onContextMenu={(event) => onMenu(node.id, event)}>
+                <button className="row-title result-title" onClick={() => choose(node)}>
+                  <Icon name={isJournal(node) ? "calendar" : registry.iconOf(node.kind)} />
+                  <span>
+                    <strong><Highlight text={node.title || "Untitled"} words={parsed.words} /></strong>
+                    {snippet && <small><Highlight text={snippet} words={parsed.words} /></small>}
+                    {where && <small title={where}>{where}</small>}
+                  </span>
+                </button>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
     </>
   );
 }

@@ -1,4 +1,5 @@
-import type { Tree, TreeItem } from "@notemax/core";
+import { isJournal } from "@/features/dates/journal";
+import type { Tree, TreeItem, TreeNode } from "@notemax/core";
 import { onWorkspaceChange } from "@/platform/prefs";
 import { createStore, savedStore } from "@/platform/store";
 import type { DropTarget } from "./drag";
@@ -12,19 +13,21 @@ export const collapsed = savedStore<Set<string>>("collapsed", new Set(), {
   encode: (value) => JSON.stringify([...value]),
 });
 
-export function toggleCollapsed(id: string) {
-  const next = new Set(collapsed.get());
-  if (!next.delete(id)) next.add(id);
-  collapsed.set(next);
+// Journals start closed each session, even when ordinary folders default to open.
+export const openJournals = createStore(new Set<string>());
+export const createTarget = createStore<string | null>(null);
+
+export function toggleCollapsed(item: TreeNode) {
+  const store = isJournal(item) ? openJournals : collapsed;
+  const next = new Set(store.get());
+  if (!next.delete(item.id)) next.add(item.id);
+  store.set(next);
 }
 
-/** Opens folders, so whatever was just added, dropped or opened inside them is visible. */
-export function expand(...ids: string[]) {
-  const current = collapsed.get();
-  if (!ids.some((id) => current.has(id))) return;
-  const next = new Set(current);
-  ids.forEach((id) => next.delete(id));
-  collapsed.set(next);
+export function expand(item: TreeNode | undefined) {
+  if (!item) return;
+  const open = isJournal(item) ? openJournals.get().has(item.id) : !collapsed.get().has(item.id);
+  if (!open) toggleCollapsed(item);
 }
 
 /** The folder whose name is being typed in its row. */
@@ -80,11 +83,14 @@ export const selectedInOrder = (tree: Tree): string[] => shownOrder(tree).filter
 function shownOrder(tree: Tree): string[] {
   const out: string[] = [];
   const closed = collapsed.get();
+  const journals = openJournals.get();
+  const onRight = listedOnRight.get();
   const { sort } = sidebarView.get();
   const walk = (items: readonly TreeItem[]) => {
     for (const item of sortItems(items, sort)) {
       out.push(item.id);
-      if (item.kind !== "book" && !closed.has(item.id)) walk(item.children);
+      const open = isJournal(item) ? journals.has(item.id) : !closed.has(item.id);
+      if (open && item.kind !== "book" && item.id !== onRight) walk(item.children);
     }
   };
   for (const group of topGroups(tree)) walk(group.items);
@@ -133,14 +139,16 @@ export function topGroups(tree: Tree): { label: string | null; items: TreeItem[]
     .map(([kind, items]) => ({ label: GROUP_NAMES[kind] ?? kind, items }));
 }
 
-/** The title search under the Notes heading. Null while it is closed. */
-export const titleQuery = createStore<string | null>(null);
+/** The page search under the Notes heading. Null while it is closed. */
+export const sidebarQuery = createStore<string | null>(null);
 
-// Picks, a name being typed and a title search belong to the workspace they
+// Picks, a name being typed and a page search belong to the workspace they
 // were made in. Another workspace in the sidebar starts without them.
 onWorkspaceChange(() => {
   clearSelection();
+  createTarget.set(null);
+  openJournals.set(new Set());
   editingId.set(null);
   markedId.set(null);
-  titleQuery.set(null);
+  sidebarQuery.set(null);
 });
