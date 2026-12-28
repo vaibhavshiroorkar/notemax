@@ -645,6 +645,31 @@ describe("createDriveClient", () => {
     expect(await findFolderForKey(client, mine.key)).toBe(second);
     expect(await findFolderForKey(client, other.key)).toBe(first);
   });
+
+  // The help page tells people who lost their passphrase to rename the folder and turn sync on again.
+  it("starts a new folder and key beside a renamed Notemax folder, and leaves the old one alone", async () => {
+    const api = new FakeGoogleDrive();
+    const client = createDriveClient(async () => "tok", api.fetch);
+    const old = (await client.findFolder(true))!;
+    await client.writeKeyCheck(old, (await newKey("forgotten words", ROUNDS)).check);
+    await client.driveRemote(old, "laptop").write("note-1", bytesOf("sealed"));
+    const inOld = () => [...api.files.values()].filter((f) => f.appProperties?.doc === "note-1").map((f) => [f.id, textOf(f.content), f.trashed]);
+    const before = inOld();
+    expect(before).toHaveLength(1);
+
+    api.files.get(old)!.name = "Notemax old";
+    expect(await client.findFolder(false)).toBeNull();
+    const fresh = (await client.findFolder(true))!;
+    expect(fresh).not.toBe(old);
+    // No key and no notes there yet, so the app asks for a new passphrase and sends every note again.
+    expect(await client.readKeyCheck(fresh)).toBeNull();
+    expect(await client.folderHasDocs(fresh, "phone")).toBe(false);
+
+    const remote = client.driveRemote(fresh, "laptop");
+    await remote.write("note-1", bytesOf("sealed again"));
+    await remote.organize();
+    expect(inOld()).toEqual([...before, expect.arrayContaining(["sealed again", false])]);
+  });
 });
 
 /** A top-level folder made outside the client, as a second device would. */

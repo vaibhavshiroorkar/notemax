@@ -1,0 +1,158 @@
+/* The help page (help/index.html). It takes its bar, buttons and footer from
+   landing.css and its colors from theme.css, and only adds what a page of
+   answers needs. It loads without the app's own stylesheet. */
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+.lp main.hp {
+  padding-top: 24px;
+  padding-bottom: 72px;
+}
+
+@media (min-width: 960px) {
+  .lp main.hp {
+    display: grid;
+    grid-template-columns: 260px minmax(0, 42rem);
+    gap: 72px;
+    align-items: start;
+    padding-top: 40px;
+  }
+}
+
+/* The contents: beside the answers on a wide window, before them on a phone. */
+
+.hp-contents {
+  font-size: 0.9375rem;
+}
+
+.lp .hp-contents h2 {
+  font-family: var(--lp-sans);
+  font-size: 0.9375rem;
+  font-weight: 650;
+  letter-spacing: 0;
+}
+
+.hp-contents ol {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hp-contents a {
+  display: block;
+  padding: 5px 0;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.hp-contents a:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+@media (min-width: 960px) {
+  .hp-contents {
+    position: sticky;
+    top: 32px;
+    max-height: calc(100vh - 64px);
+    overflow-y: auto;
+  }
+}
+
+@media (max-width: 959px) {
+  .lp main.hp {
+    display: flex;
+    flex-direction: column;
+  }
+  /* The title comes first, then the contents, then the answers. */
+  .hp-guide {
+    display: contents;
+  }
+  .hp-guide > h1,
+  .hp-guide > .hp-lede {
+    order: -1;
+  }
+  .hp-contents {
+    margin-top: 28px;
+    padding: 16px 18px;
+    border-radius: 12px;
+    background: var(--sidebar-bg);
+  }
+  .hp-contents a {
+    padding: 8px 0;
+  }
+}
+
+/* The answers */
+
+.lp .hp h1 {
+  font-size: clamp(2.25rem, 3vw + 1rem, 3rem);
+}
+
+.lp .hp .hp-lede {
+  margin-top: 12px;
+  font-size: 1.1875rem;
+  color: var(--muted);
+}
+
+.hp-guide section {
+  padding-top: 48px;
+  scroll-margin-top: 0;
+}
+
+.lp .hp-guide h2 {
+  font-size: 1.625rem;
+}
+
+.lp .hp-guide h3 {
+  margin: 28px 0 0;
+}
+
+.hp-guide p,
+.hp-guide section ol {
+  margin: 12px 0 0;
+}
+
+.lp .hp-guide h3 + p,
+.lp .hp-guide h3 + ol {
+  margin-top: 6px;
+}
+
+.hp-guide section ol {
+  padding-left: 1.5em;
+}
+
+.hp-guide li + li {
+  margin-top: 6px;
+}
+
+.hp-guide b {
+  font-weight: 650;
+}
+
+.lp .hp-guide a {
+  color: var(--accent);
+}
+
+/* The few things that can cost someone their notes. */
+.hp-note {
+  padding: 14px 18px;
+  border-radius: 12px;
+  background: var(--sidebar-bg);
+}

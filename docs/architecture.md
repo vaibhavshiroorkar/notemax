@@ -33,7 +33,7 @@ data/        hooks that open notes and the workspace
 landing/     holds the app back while the landing page shows
 ```
 
-The landing page is plain HTML in `apps/app/index.html`, so search engines read it without running the app. `public/boot.js` runs before the first paint and sets `data-start` on `<html>` to `landing` or `app`. Only a first visit in a browser gets the landing page. The desktop and Android apps, installed web apps, links with a hash or query, the dev server, and any browser that has a `notemax:` key in localStorage get the app. Add `?landing` to see the landing page anyway.
+The landing page is plain HTML in `apps/app/index.html`, so search engines read it without running the app. `public/boot.js` runs before the first paint and sets `data-start` on `<html>` to `landing` or `app`. Only a first visit in a browser gets the landing page. The desktop and Android apps, installed web apps, links with a hash or query, the dev server, and any browser that has a `notemax:` key in localStorage get the app. Add `?landing` to see the landing page anyway. The help guide is a second plain page, `apps/app/help/index.html`, served at `/help/`. It shares `landing/landing.css` and loads no script.
 
 Imports between folders use `@/`, like `@/ui/Icon`. Imports inside a feature stay relative.
 

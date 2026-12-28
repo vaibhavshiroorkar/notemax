@@ -50,9 +50,11 @@ self.addEventListener("fetch", (event) => {
   // The installers and their version files always come fresh from the network.
   if (url.pathname.startsWith("/desktop/") || url.pathname.startsWith("/android/")) return;
 
-  // The page: the network first, so a new version shows; the kept copy when offline.
+  // The app: the network first, so a new version shows; the kept copy when offline.
+  // Only at the app's own address. Help, privacy and the rest are pages of
+  // their own, and on a slow network the app would open in their place.
   if (request.mode === "navigate") {
-    event.respondWith(pageFor(request));
+    if (url.pathname === "/") event.respondWith(pageFor(request));
     return;
   }
 
