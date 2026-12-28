@@ -20,6 +20,9 @@ import {
   WORKSPACES_DOC_ID,
   MAIN_WORKSPACE,
   readWorkspaces,
+  isRemoved,
+  landingWorkspace,
+  restoreWorkspace,
   FolderGoneError,
 } from "@notemax/core";
 import * as Y from "yjs";
@@ -543,6 +546,18 @@ export async function writtenStarter(store: DocStore): Promise<Written[]> {
   return out;
 }
 
+/** Whether this device has pages in the first workspace, and still lists it. */
+async function usesMain(store: DocStore): Promise<boolean> {
+  const list = await openLocalDoc(store, WORKSPACES_DOC_ID);
+  const removed = isRemoved(list.doc, MAIN_WORKSPACE);
+  await list.close();
+  if (removed) return false;
+  const tree = await openLocalDoc(store, WORKSPACE_DOC_ID);
+  const pages = readTree(tree.doc).byId.size;
+  await tree.close();
+  return pages > 0;
+}
+
 /**
  * Turns sync on with a passphrase: the existing one for a folder that has one,
  * or a new one. Returns "reload" when this device took the notes from Drive in
@@ -570,6 +585,7 @@ export async function turnOnSync(passphrase: string): Promise<"started" | "reloa
   const adopt = (await folderHasDocs(folder, deviceId())) && (await onlyStarter());
   const store = await getRawStore();
   const written = adopt ? await writtenStarter(store) : [];
+  const mainInUse = !adopt && (await usesMain(store));
   if (adopt) {
     for (const docId of await store.list()) await store.remove(docId);
   }
@@ -591,21 +607,38 @@ export async function turnOnSync(passphrase: string): Promise<"started" | "reloa
   });
   if (!adopt) await first.markAllDirty();
   await first.sync();
+  if (mainInUse) {
+    // Deleted on the other devices, but this one brings notes of its own in it, which would stay hidden.
+    const list = await openLocalDoc(store, WORKSPACES_DOC_ID);
+    const hidden = isRemoved(list.doc, MAIN_WORKSPACE);
+    restoreWorkspace(list.doc, MAIN_WORKSPACE);
+    await list.close();
+    if (hidden) {
+      first.markDirty(WORKSPACES_DOC_ID);
+      await first.sync();
+    }
+  }
   if (written.length) {
+    const list = await openLocalDoc(store, WORKSPACES_DOC_ID);
+    const target = landingWorkspace(list.doc);
+    await list.close();
+    first.markDirty(WORKSPACES_DOC_ID);
     // Each kept as a temporary page of its own beside the notes from Drive.
-    const local = await openLocalDoc(store, WORKSPACE_DOC_ID);
+    const treeId = scopedId(target, WORKSPACE_DOC_ID);
+    const local = await openLocalDoc(store, treeId);
     try {
       for (const page of written) {
         const id = crypto.randomUUID();
-        await store.append(id, Y.mergeUpdates(page.updates));
+        const stored = scopedId(target, id);
+        await store.append(stored, Y.mergeUpdates(page.updates));
         createNode(local.doc, page.kind, ROOT, `${page.title} (from this browser)`, id);
         markTemporary(local.doc, [id]);
-        first.markDirty(id);
+        first.markDirty(stored);
       }
     } finally {
       await local.close();
     }
-    first.markDirty(WORKSPACE_DOC_ID);
+    first.markDirty(treeId);
     await first.sync();
   }
   setPref(PREFS.on, "1");

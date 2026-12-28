@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
-import { addWorkspace, moveWorkspace, openIdbStore, readWorkspaces, removeWorkspace, renameWorkspace, scopedId, scopedStore, setWorkspaceLocked, setWorkspaceShared, splitScoped } from "../src";
+import { addWorkspace, isRemoved, landingWorkspace, moveWorkspace, openIdbStore, readWorkspaces, removeWorkspace, renameWorkspace, restoreWorkspace, scopedId, scopedStore, setWorkspaceLocked, setWorkspaceShared, splitScoped } from "../src";
 
 describe("workspaces", () => {
   it("keeps the first workspace's ids as they were and prefixes the others", () => {
@@ -39,7 +39,7 @@ describe("workspaces", () => {
     expect(readWorkspaces(doc).find((w) => w.id === id)?.shared).toBeNull();
   });
 
-  it("lists, names, arranges and removes workspaces, with main always there", () => {
+  it("lists, names, arranges and removes workspaces", () => {
     const doc = new Y.Doc();
     expect(readWorkspaces(doc).map((w) => w.id)).toEqual(["main"]);
     const work = addWorkspace(doc, "Work", "#1c7ed6", "work");
@@ -50,7 +50,43 @@ describe("workspaces", () => {
     expect(readWorkspaces(doc).map((w) => w.id)).toEqual(["home", "main", "work"]);
     removeWorkspace(doc, work);
     expect(readWorkspaces(doc).map((w) => w.id)).toEqual(["home", "main"]);
-    expect(() => removeWorkspace(doc, "main")).toThrow();
+  });
+
+  it("removes main like any other, and brings it back when asked", () => {
+    const doc = new Y.Doc();
+    addWorkspace(doc, "Work", "", "work");
+    expect(isRemoved(doc, "main")).toBe(false);
+    removeWorkspace(doc, "main");
+    expect(readWorkspaces(doc).map((w) => w.id)).toEqual(["work"]);
+    expect(isRemoved(doc, "main")).toBe(true);
+    // Not on the list yet is not the same as removed.
+    expect(isRemoved(doc, "elsewhere")).toBe(false);
+    restoreWorkspace(doc, "main");
+    expect(readWorkspaces(doc).map((w) => w.id)).toEqual(["main", "work"]);
+  });
+
+  it("falls back to main when two devices removed each other's last workspace, and keeps it after", () => {
+    const doc = new Y.Doc();
+    addWorkspace(doc, "Work", "", "work");
+    removeWorkspace(doc, "main");
+    removeWorkspace(doc, "work");
+    expect(readWorkspaces(doc).map((w) => w.id)).toEqual(["main"]);
+    addWorkspace(doc, "Home", "", "home");
+    expect(readWorkspaces(doc).map((w) => w.id).sort()).toEqual(["home", "main"]);
+  });
+
+  it("finds a private workspace on the list for pages that need one", () => {
+    const doc = new Y.Doc();
+    expect(landingWorkspace(doc)).toBe("main");
+    addWorkspace(doc, "Team", "", "team");
+    setWorkspaceShared(doc, "team", { space: "s1", token: null });
+    addWorkspace(doc, "Work", "", "work");
+    removeWorkspace(doc, "main");
+    expect(landingWorkspace(doc)).toBe("work");
+    removeWorkspace(doc, "work");
+    // Only a shared one is left, where other people would see the pages.
+    expect(landingWorkspace(doc)).toBe("main");
+    expect(isRemoved(doc, "main")).toBe(false);
   });
 
   it("locks and unlocks a workspace, main included, and old lists read unlocked", () => {

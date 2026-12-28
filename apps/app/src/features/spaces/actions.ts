@@ -1,9 +1,8 @@
-import { MAIN_WORKSPACE, addWorkspace, exportKey, readTree, setWorkspaceShared, type WorkspaceInfo } from "@notemax/core";
+import { addWorkspace, exportKey, readTree, setWorkspaceShared, type WorkspaceInfo } from "@notemax/core";
 import { shareOf, stopSharing } from "@/features/share/share";
-import { deleteWorkspace, nameOf, openList, switchTo, workspaceList } from "@/features/workspaces/list";
+import { deleteWorkspace, nameOf, openList, stepAside, switchTo, workspaceList } from "@/features/workspaces/list";
 import { copyWorkspace } from "@/features/workspaces/transfer";
 import { isTauri, PUBLIC_SITE } from "@/platform/platform";
-import { workspaceNow } from "@/platform/prefs";
 import { createStore } from "@/platform/store";
 import { messageOf } from "@/ui/format";
 import { dismissToast, showToast } from "@/ui/toast";
@@ -47,7 +46,7 @@ export async function stopSharingWorkspace(workspace: WorkspaceInfo) {
 export async function leaveWorkspace(workspace: WorkspaceInfo, email: string | null) {
   const shared = workspace.shared;
   if (shared && email) await uninvite(shared.space, shared.token, email).catch(() => {});
-  if (workspaceNow() === workspace.id) switchTo(workspaceList.get().find((w) => w.id !== workspace.id)?.id ?? MAIN_WORKSPACE);
+  await stepAside(workspace.id);
   if (shared) forgetSpaceState(shared.space);
   await deleteWorkspace(workspace.id);
 }

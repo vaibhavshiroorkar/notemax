@@ -9,7 +9,7 @@ import { Safe } from "@/ui/Safe";
 import { Segmented } from "@/ui/Segmented";
 import { keepFolderFor, pickFolder } from "@/features/markdown-files/mirror";
 import { unlocked, useLockedOut } from "@/features/lock/lock";
-import { DeleteWorkspaceDialog, canDelete, setLock } from "./actions";
+import { DeleteWorkspaceDialog, setLock } from "./actions";
 import { WORKSPACE_COLORS, createWorkspace, move, nameOf, openList, pageCount, recolor, rename, switchTo, workspaceList } from "./list";
 import { HomeList, editedAgo } from "./HomeList";
 import { arranged, homeLayout, moveCard, type HomeLayout } from "./homeLayout";
@@ -115,11 +115,9 @@ function Card({ workspace, app, count, onDragTo, onBack }: { workspace: Workspac
               {busyCopying ? "Copying..." : "Make my own copy"}
             </button>
           )}
-          {canDelete(workspace) && (
-            <button className="link-button danger" onClick={() => setDeleting(true)}>
-              Delete workspace
-            </button>
-          )}
+          <button className="link-button danger" onClick={() => setDeleting(true)}>
+            Delete workspace
+          </button>
         </div>
       )}
       {deleting && <DeleteWorkspaceDialog workspace={workspace} app={app} count={count} onClose={() => setDeleting(false)} />}

@@ -272,7 +272,7 @@ function Footer({ workspace, email, app, role, onClose }: { workspace: Workspace
   const busyCopying = copying.use().has(workspace.id);
   const name = nameOf(workspace);
   const owner = role === "owner";
-  // The first workspace is never removed, so leaving it is not offered; stopping is, to its owner.
+  // The first workspace was never joined: it is the original, so its owner stops sharing or deletes it instead.
   const canLeave = !owner && workspace.id !== MAIN_WORKSPACE;
   return (
     <div className="dialog-actions">

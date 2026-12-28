@@ -4,7 +4,7 @@ import type { AppContext } from "@/plugins/types";
 import { Icon } from "@/ui/Icon";
 import { askText } from "@/ui/Prompt";
 import { unlocked } from "@/features/lock/lock";
-import { DeleteWorkspaceDialog, canDelete, setLock } from "./actions";
+import { DeleteWorkspaceDialog, setLock } from "./actions";
 import { createWorkspace, nameOf, openList, rename, switchTo, workspaceList } from "./list";
 import { useDismiss } from "@/ui/useDismiss";
 import { isViewOnly, spaceViews } from "@/features/spaces/runtime";
@@ -182,7 +182,7 @@ export function Switcher({ app }: { app: AppContext }) {
             <Icon name="plus" />
             New workspace
           </button>
-          {current && canDelete(current) && (
+          {current && (
             <button
               className="menu-item danger"
               role="menuitem"

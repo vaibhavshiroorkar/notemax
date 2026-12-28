@@ -4,6 +4,11 @@ Each release is tagged in git as `vX.Y.Z`.
 
 ## Unreleased
 
+- Delete any workspace, the first one included. Before, the first one had no Delete. If it is the only workspace, a new, empty one takes its place. A loaded font file stays.
+- A window that shows a workspace deleted on another device now moves to one that is still there.
+- Fixed: quick capture saved into the workspace shown when Notemax started. Now it uses the one shown when you save.
+- Fixed: restoring a backup now brings back workspaces deleted since it was made. Before, their pages came back but the workspace stayed off the list.
+
 ## 0.124.2 (2026-12-28)
 
 - Right-click inside a note and choose Copy all. Before, its button was only in the right sidebar, so it was out of sight while that was closed.

@@ -1,6 +1,8 @@
-import { packBackup, readBackup, restoreBackup, splitScoped } from "@notemax/core";
+import { WORKSPACES_DOC_ID, WORKSPACE_DOC_ID, packBackup, readBackup, readWorkspaces, restoreBackup, restoreWorkspace, scopedId, splitScoped } from "@notemax/core";
+import * as Y from "yjs";
 import { onlyStarter, writtenStarter } from "@/features/sync/runtime";
 import { saveFile } from "@/features/export/save";
+import { openList } from "@/features/workspaces/list";
 import { getRawStore, getSharedStore } from "@/platform/platform";
 import { savedStore } from "@/platform/store";
 import { APP_VERSION } from "@/version";
@@ -26,7 +28,7 @@ export async function backUpToFile(): Promise<boolean> {
 export async function restoreFromFile(file: File): Promise<number> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   // Throws on a file that is not a backup, before anything here changes.
-  readBackup(bytes);
+  const { docs } = readBackup(bytes);
   const raw = await getRawStore();
   // A device that holds only the untouched starter pages takes the backup's
   // place of them, or each starter page would show its text twice. Settings
@@ -34,5 +36,19 @@ export async function restoreFromFile(file: File): Promise<number> {
   if ((await onlyStarter()) && !(await writtenStarter(raw)).length) {
     for (const docId of await raw.list()) if (splitScoped(docId).workspace !== null) await raw.remove(docId);
   }
-  return restoreBackup(await getSharedStore(), bytes);
+  const count = await restoreBackup(await getSharedStore(), bytes);
+  await relist(docs);
+  return count;
+}
+
+/** Puts workspaces deleted since the backup back on the list, or their restored pages would stay hidden. */
+async function relist(docs: ReadonlyMap<string, Uint8Array>) {
+  const then = new Y.Doc();
+  const saved = docs.get(WORKSPACES_DOC_ID);
+  if (saved) Y.applyUpdate(then, saved);
+  const back = readWorkspaces(then).filter((w) => docs.has(scopedId(w.id, WORKSPACE_DOC_ID)));
+  then.destroy();
+  const list = await openList();
+  for (const workspace of back) restoreWorkspace(list.doc, workspace.id);
+  await list.flush();
 }

@@ -133,6 +133,9 @@ export function setWorkspace(id: string) {
   workspaceListeners.forEach((listener) => listener());
 }
 
+/** Shows the workspace the main window shows, for the capture box, which stays open and hidden for days. */
+export const followMainWindow = () => setWorkspace(read("workspace") ?? "main");
+
 /** Keeps a setting that came from another device, and tells everything watching it. */
 export function receivePref(key: string, value: string | null) {
   write(key, value);

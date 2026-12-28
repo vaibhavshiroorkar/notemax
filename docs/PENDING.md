@@ -36,6 +36,13 @@ Drive, trashed or not (checked 2026-12-19 with the Drive connector).
 
 ## Gaps (found 2026-12-08)
 
+- **Deleting a workspace does not erase it everywhere.** The dialog says its
+  pages are erased from the other devices too. They are not (read in the code
+  2026-12-28): a device deletes only its own Drive files (`remove` in
+  `packages/core/src/drive.ts`), and `sync.ts` never removes pages from the
+  store. The other devices hide the workspace but keep its pages and their
+  own Drive files. Fix: each device erases a workspace when it learns it was
+  deleted, or the dialog says what really happens.
 - **Tests for the rest of the app's risky code:** `features/lock/lock.ts`
   (106 lines), the signing path in `features/share/room.ts` (123 lines), and
   `features/sync/runtime.ts` (623 lines, needs Drive and storage faked).

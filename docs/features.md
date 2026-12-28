@@ -71,7 +71,7 @@ What may sit inside what is one rule in `packages/core/src/workspace.ts` (`holds
 - Separate sets of pages, like Work and Personal, each with its own tabs and trash. Switch from the top left.
 - Home lists them as cards to open, rename, color, drag into order, lock or delete.
 - **Lock a workspace** from the top-left menu or its card. Its list, pages and Home cards stay hidden until the lock password is typed. The same password opens locked pages.
-- **Delete a workspace** from the top-left menu or its card. You type its name to confirm. The open one makes way for another first. The first workspace always stays.
+- **Delete a workspace** from the top-left menu or its card. You type its name to confirm. The open one makes way for another first. Deleting the only one leaves a new, empty workspace.
 - Copy or move pages between workspaces.
 
 ## Keeping things safe

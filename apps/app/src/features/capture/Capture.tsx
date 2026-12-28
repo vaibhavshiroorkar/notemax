@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { captureNote } from "@notemax/core";
 import { docChannelFor, getStore, isDesktop } from "@/platform/platform";
-import { workspaceNow } from "@/platform/prefs";
-import { getPref, setPref } from "@/platform/prefs";
+import { followMainWindow, getPref, setPref, workspaceNow } from "@/platform/prefs";
 import { messageOf } from "@/ui/format";
 
 const DRAFT_KEY = "captureDraft";
@@ -44,6 +43,8 @@ export function Capture() {
     if (!text.trim()) return hideWindow();
     setSaving(true);
     try {
+      // It may have changed since this box opened, or been deleted, which would hide the note.
+      followMainWindow();
       await captureNote(await getStore(), text, { broadcast: docChannelFor(workspaceNow()) });
       edit("");
       setError(undefined);

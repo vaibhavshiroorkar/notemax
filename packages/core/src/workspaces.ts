@@ -65,7 +65,14 @@ export interface SharedSpace {
 
 const listOf = (doc: Y.Doc) => doc.getMap<Y.Map<unknown>>("workspaces");
 
-/** Every workspace, in the order they were arranged. "main" is always there, even before it was ever named. */
+/** Whether a workspace was deleted. One this device has not heard of yet, as before the first sync, was not. */
+export const isRemoved = (doc: Y.Doc, id: string) => listOf(doc).get(id)?.get("deleted") === true;
+
+/**
+ * Every workspace, in the order they were arranged. "main" is there before it
+ * was ever named, until it is deleted. It also stands in when nothing else is
+ * left, as when two devices each deleted the other's last one.
+ */
 export function readWorkspaces(doc: Y.Doc): WorkspaceInfo[] {
   const out: WorkspaceInfo[] = [];
   listOf(doc).forEach((fields, id) => {
@@ -80,7 +87,7 @@ export function readWorkspaces(doc: Y.Doc): WorkspaceInfo[] {
       shared: typeof fields.get("space") === "string" ? { space: fields.get("space") as string, token: (fields.get("spaceToken") as string | undefined) ?? null } : null,
     });
   });
-  if (!out.some((w) => w.id === MAIN_WORKSPACE)) out.push({ id: MAIN_WORKSPACE, name: "", color: "", position: "a0", createdAt: 0, locked: false, shared: null });
+  if (!out.some((w) => w.id === MAIN_WORKSPACE) && (!out.length || !isRemoved(doc, MAIN_WORKSPACE))) out.push({ id: MAIN_WORKSPACE, name: "", color: "", position: "a0", createdAt: 0, locked: false, shared: null });
   return out.sort((a, b) => (a.position < b.position ? -1 : a.position > b.position ? 1 : a.id < b.id ? -1 : 1));
 }
 
@@ -95,8 +102,11 @@ function fieldsFor(doc: Y.Doc, id: string): Y.Map<unknown> {
 
 /** Adds a workspace at the end. Returns its id. */
 export function addWorkspace(doc: Y.Doc, name: string, color = "", id: string = crypto.randomUUID().slice(0, 8)): string {
-  const last = readWorkspaces(doc).at(-1)?.position ?? null;
+  const now = readWorkspaces(doc);
+  const last = now.at(-1)?.position ?? null;
   doc.transact(() => {
+    // A deleted "main" standing in for an empty list may hold new pages, so it stays beside the new one.
+    if (now.length === 1 && isRemoved(doc, now[0].id)) restoreWorkspace(doc, now[0].id);
     const fields = fieldsFor(doc, id);
     // An id can come back, like a shared workspace joined again after leaving it.
     fields.delete("deleted");
@@ -165,6 +175,23 @@ export function moveWorkspace(doc: Y.Doc, id: string, index: number) {
  * that still has it open learns it is gone. Its pages are erased separately.
  */
 export function removeWorkspace(doc: Y.Doc, id: string) {
-  if (id === MAIN_WORKSPACE) throw new Error("the first workspace cannot be removed");
   doc.transact(() => fieldsFor(doc, id).set("deleted", true));
+}
+
+/** Puts a deleted workspace back on the list, with the name and color it had. */
+export function restoreWorkspace(doc: Y.Doc, id: string) {
+  if (isRemoved(doc, id)) listOf(doc).get(id)!.delete("deleted");
+}
+
+/**
+ * Where pages go that belong to no workspace yet: "main", or the first
+ * private one when "main" was deleted. With only shared ones left, "main"
+ * comes back, so nobody else sees the pages.
+ */
+export function landingWorkspace(doc: Y.Doc): string {
+  const live = readWorkspaces(doc);
+  const found = live.find((w) => w.id === MAIN_WORKSPACE) ?? live.find((w) => !w.shared);
+  if (found) return found.id;
+  restoreWorkspace(doc, MAIN_WORKSPACE);
+  return MAIN_WORKSPACE;
 }

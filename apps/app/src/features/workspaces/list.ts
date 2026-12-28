@@ -3,6 +3,8 @@ import {
   WORKSPACES_DOC_ID,
   WORKSPACE_DOC_ID,
   addWorkspace,
+  assetDocId,
+  isRemoved,
   moveWorkspace,
   openLocalDoc,
   readTree,
@@ -19,6 +21,7 @@ import { discardDocs } from "@/data/docCache";
 import { WORKSPACES_CHANNEL, getRawStore, getSharedStore } from "@/platform/platform";
 import { setWorkspace, workspaceNow } from "@/platform/prefs";
 import { createStore } from "@/platform/store";
+import { fontFile } from "@/ui/appearance";
 
 /** Every workspace, kept current as the list changes here or on another device. */
 export const workspaceList = createStore<WorkspaceInfo[]>([]);
@@ -35,7 +38,14 @@ export function openList(): Promise<LocalDoc> {
   opened ??= getSharedStore()
     .then((store) => openLocalDoc(store, WORKSPACES_DOC_ID, { broadcast: WORKSPACES_CHANNEL }))
     .then((local) => {
-      const refresh = () => workspaceList.set(readWorkspaces(local.doc));
+      const refresh = () => {
+        const list = readWorkspaces(local.doc);
+        workspaceList.set(list);
+        // Another window or device deleted the one shown here. One that is only
+        // missing stays: a device that keeps no pages starts with an empty list.
+        const shown = workspaceNow();
+        if (isRemoved(local.doc, shown) && !list.some((w) => w.id === shown)) switchTo(list[0].id);
+      };
       refresh();
       local.doc.on("update", refresh);
       return local;
@@ -67,13 +77,23 @@ export const rename = (id: string, name: string) => change((doc) => renameWorksp
 export const recolor = (id: string, color: string) => change((doc) => setWorkspaceColor(doc, id, color));
 export const move = (id: string, index: number) => change((doc) => moveWorkspace(doc, id, index));
 
+/** Shows another workspace in place of this one. The only one makes way for a new, empty one. */
+export async function stepAside(id: string) {
+  await openList();
+  const other = workspaceList.get().find((w) => w.id !== id)?.id ?? (await createWorkspace("My notes"));
+  if (workspaceNow() === id) switchTo(other);
+}
+
 /** Erases a workspace and every page in it, here and, through sync, on other devices. */
 export async function deleteWorkspace(id: string) {
-  if (id === MAIN_WORKSPACE || id === workspaceNow()) throw new Error("switch to another workspace first");
+  await stepAside(id);
   // Open copies in any window stop first, so none of them writes the workspace back.
   discardDocs(id, null);
   const store = await getSharedStore();
-  for (const stored of await store.list()) if (splitScoped(stored).workspace === id) await store.remove(stored);
+  // The loaded font file has a plain id, like the first workspace's pictures, but every workspace uses it.
+  const font = fontFile.get();
+  const keep = font && assetDocId(font.asset);
+  for (const stored of await store.list()) if (splitScoped(stored).workspace === id && stored !== keep) await store.remove(stored);
   await change((doc) => removeWorkspace(doc, id));
 }
 
