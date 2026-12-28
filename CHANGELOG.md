@@ -13,6 +13,8 @@ Each release is tagged in git as `vX.Y.Z`.
 - New: a help guide at https://notemax.shiroorkar.com/help/, with short answers on writing, books, links, pasting, exporting, sync and its passphrase, sharing, getting writing back and installing. The home page links to it, and Settings, Help links to both.
 - New: the app has its own address, https://notemax.shiroorkar.com/app/. Your notes are the same there, and every old link and bookmark still works.
 - Fixed: on a slow connection, a browser that had used Notemax opened the app in place of other pages of the site, like Privacy.
+- Fixed: Add subtopic at the end of a chapter or note now puts the cursor in the new subtopic's title. Before, it stayed on the button, so typing was lost and each Space or Enter added another empty subtopic.
+- Fixed: Enter in a subtopic's title now moves to its text. Before, the cursor stayed in the title and the text was typed there.
 
 ## 0.124.2 (2026-12-28)
 

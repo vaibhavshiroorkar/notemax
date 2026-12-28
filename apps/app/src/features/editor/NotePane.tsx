@@ -13,6 +13,7 @@ import { PageFooter, PageHeader } from "@/plugins/PageHeader";
 import { locksVersion, registry } from "@/plugins/registry";
 import type { PageProps } from "@/plugins/types";
 import { Editor } from "./Editor";
+import { focusBody } from "./focusBody";
 import { InlineNote } from "./InlineNote";
 import { PAGE_GAP, PAGE_MARGIN, PAPER, paperSize } from "./pages";
 import { useBodyIndex } from "./useBodyIndex";
@@ -24,14 +25,6 @@ import { starterContent } from "./welcome";
 import "./editor.css";
 import { isTypingTarget } from "@/ui/typing";
 import { Loading } from "@/ui/Spinner";
-
-// Tiptap's focus() waits for the next animation frame, so keys typed right after
-// Enter would still land in the title. Focusing the view directly is immediate;
-// focus("start") then places the cursor.
-function focusBody(editor: TiptapEditor) {
-  editor.view.focus();
-  editor.commands.focus("start");
-}
 
 // Opening a note should not pull focus out of a field someone is typing in.
 const isTyping = () => isTypingTarget(document.activeElement);
@@ -161,7 +154,7 @@ export function NotePane({ node, app, tree, hub, workspaceDoc, onStatus, onReady
           hostId={node.id}
           workspaceDoc={workspaceDoc}
           onOpen={(id) => hub.open(id)}
-          renderNote={(id) => <InlineNote id={id} hub={hub} workspaceDoc={workspaceDoc} />}
+          renderNote={(id, onReady) => <InlineNote id={id} hub={hub} workspaceDoc={workspaceDoc} onReady={onReady} />}
           adder={inline && isJournal(node) ? <JournalAdder app={app} journalId={node.id} onOpen={(id) => hub.open(id)} /> : undefined}
           addFirst={inline && newestFirst(node)}
         />
