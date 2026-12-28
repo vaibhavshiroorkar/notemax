@@ -18,6 +18,7 @@ function answersPage(address: string): boolean {
 describe("the service worker", () => {
   it("opens the app from its kept copy at the app's address", () => {
     expect(answersPage("https://notes.test/")).toBe(true);
+    expect(answersPage("https://notes.test/app/")).toBe(true);
     expect(answersPage("https://notes.test/?app")).toBe(true);
     expect(answersPage("https://notes.test/?code=abc")).toBe(true);
   });

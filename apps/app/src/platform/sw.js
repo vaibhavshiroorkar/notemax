@@ -54,7 +54,7 @@ self.addEventListener("fetch", (event) => {
   // Only at the app's own address. Help, privacy and the rest are pages of
   // their own, and on a slow network the app would open in their place.
   if (request.mode === "navigate") {
-    if (url.pathname === "/") event.respondWith(pageFor(request));
+    if (url.pathname === "/" || url.pathname === "/app/") event.respondWith(pageFor(request));
     return;
   }
 

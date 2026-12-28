@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { cpSync, createReadStream, existsSync, readFileSync, statSync } from "node:fs";
+import { cpSync, createReadStream, mkdirSync, existsSync, readFileSync, statSync } from "node:fs";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
@@ -29,6 +29,20 @@ function excalidrawFonts(): Plugin {
     },
     writeBundle(options) {
       cpSync(EXCALIDRAW_FONTS, join(options.dir ?? fromHere("dist"), "excalidraw", "fonts"), { recursive: true });
+    },
+  };
+}
+
+// The app's own address, /app/. The same file as "/", so both start the same
+// app over the same saved notes; old links to "/" keep working.
+function appAddress(): Plugin {
+  return {
+    name: "notemax-app-address",
+    apply: "build",
+    writeBundle(options) {
+      const dir = options.dir ?? fromHere("dist");
+      mkdirSync(join(dir, "app"), { recursive: true });
+      cpSync(join(dir, "index.html"), join(dir, "app", "index.html"));
     },
   };
 }
@@ -116,7 +130,7 @@ function securityPolicy(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), excalidrawFonts(), serviceWorker(), securityPolicy()],
+  plugins: [react(), excalidrawFonts(), serviceWorker(), securityPolicy(), appAddress()],
   // "@/ui/Icon" instead of "../../ui/Icon", so files can move between folders freely.
   resolve: { alias: { "@": fromHere("src") } },
   // Tauri expects a fixed port, so fail instead of silently picking another one.
