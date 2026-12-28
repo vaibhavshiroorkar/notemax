@@ -3,6 +3,7 @@ import type { Editor } from "@tiptap/core";
 import { formatShortcut } from "@/plugins/shortcuts";
 import type { AppContext, ContextMenuItem, ContextTarget } from "@/plugins/types";
 import { askText } from "@/ui/Prompt";
+import { copyAll } from "./copyAll";
 
 const editorOf = (target: ContextTarget): Editor | null => (target.type === "editor" ? target.editor : null);
 
@@ -87,6 +88,8 @@ export const EDITOR_MENU: ContextMenuItem[] = [
     disabled: (target) => editorOf(target)!.state.selection.empty,
     run: (target) => clipboard(editorOf(target)!, "copy"),
   },
+  // The button for it is in the right sidebar, which is often closed.
+  { id: "editor.copy-all", title: "Copy all", group: "clipboard", targets: ["editor"], run: (target, app) => target.type === "editor" && void copyAll(app, target.noteId) },
   { id: "editor.paste", title: "Paste", keys: "Mod+V", group: "clipboard", targets: ["editor"], run: (target, app) => void paste(editorOf(target)!, app, false) },
   {
     id: "editor.paste-plain",

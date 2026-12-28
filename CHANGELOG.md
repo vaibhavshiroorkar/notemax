@@ -4,6 +4,12 @@ Each release is tagged in git as `vX.Y.Z`.
 
 ## Unreleased
 
+## 0.124.2 (2026-12-28)
+
+- Right-click inside a note and choose Copy all. Before, its button was only in the right sidebar, so it was out of sight while that was closed.
+- Fixed: Copy all now also copies the subtopics a chapter, journal or note shows on its page, each under its title. Before, it left them out. Locked ones stay out.
+- Fixed: Copy all, Copy title, Copy link and a code block's copy button now work in browsers and app windows that refuse the usual way to the clipboard.
+
 ## 0.124.1 (2026-12-27)
 
 - Search in the sidebar or with Ctrl+K. Combine words from titles and note text with #tags. Results highlight matches and show the full folder path.

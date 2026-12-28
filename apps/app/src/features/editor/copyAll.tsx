@@ -1,11 +1,32 @@
-import type { TreeNode } from "@notemax/core";
+import type { Tree, TreeNode } from "@notemax/core";
 import { peekDoc } from "@/data/docCache";
+import { subtopicsIn } from "@/features/books/reading";
 import { loadBody, resolver } from "@/features/export/content";
-import { toHtml, toPlainText } from "@/features/export/serialize";
+import { toHtml, toPlainText, type DocNode } from "@/features/export/serialize";
 import type { AppContext } from "@/plugins/types";
 import { Icon } from "@/ui/Icon";
 import { registry } from "@/plugins/registry";
+import { writeClipboard } from "@/ui/clipboard";
 import { messageOf } from "@/ui/format";
+import { noteSubtopics } from "./subtopics";
+
+const textBlock = (type: string, text: string, attrs?: DocNode["attrs"]): DocNode => ({ type, attrs, content: [{ type: "text", text }] });
+
+/** A note's text as its page shows it: its own, then each subtopic under its title. */
+export async function pageBody(tree: Tree, id: string, load: (id: string) => Promise<DocNode>, locked: (node: TreeNode) => boolean): Promise<DocNode> {
+  // Only one of the two has any: a chapter's come from its book, others from the note's own setting.
+  const subtopics = [...subtopicsIn(tree, id), ...noteSubtopics(tree, id)];
+  const parts = await Promise.all(
+    subtopics.map(async ({ item, label, depth }) => {
+      const title = textBlock("heading", `${label} ${item.title || "Untitled"}`.trim(), { level: Math.min(6, depth + 1) });
+      if (item.kind !== "note") return [title];
+      const node = tree.byId.get(item.id);
+      if (!node || locked(node)) return [title, textBlock("paragraph", "This page is locked.")];
+      return [title, ...((await load(item.id)).content ?? [])];
+    }),
+  );
+  return { type: "doc", content: [...((await load(id)).content ?? []), ...parts.flat()] };
+}
 
 /**
  * Puts a whole note on the clipboard: as formatted text for apps that take it,
@@ -18,13 +39,9 @@ export async function copyAll(app: AppContext, id: string) {
   try {
     // Edits are saved in batches; the last keystrokes may not be stored yet.
     await peekDoc(id, app.workspace)?.flush();
-    const body = await loadBody(id, app.workspace);
+    const body = await pageBody(app.tree, id, (page) => loadBody(page, app.workspace), registry.hidesText);
     const r = resolver(app.tree);
-    const text = toPlainText(body, r);
-    const html = toHtml(body.content ?? [], r);
-    if (typeof ClipboardItem !== "undefined" && navigator.clipboard.write) {
-      await navigator.clipboard.write([new ClipboardItem({ "text/plain": new Blob([text], { type: "text/plain" }), "text/html": new Blob([html], { type: "text/html" }) })]);
-    } else await navigator.clipboard.writeText(text);
+    await writeClipboard(toPlainText(body, r), toHtml(body.content ?? [], r));
     app.notify(`Copied all of "${node?.title || "Untitled"}"`);
   } catch (error) {
     app.notify(`Could not copy: ${messageOf(error)}`);

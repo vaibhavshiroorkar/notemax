@@ -2570,7 +2570,7 @@ dependencies = [
 
 [[package]]
 name = "notemax"
-version = "0.124.1"
+version = "0.124.2"
 dependencies = [
  "log",
  "serde",
