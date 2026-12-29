@@ -21,12 +21,6 @@ export function startWhenOpened(start: () => void): void {
       if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
       if (!showingLanding()) return;
-      // Any "notemax:" key sends this browser straight to the app next time (boot.js).
-      try {
-        localStorage.setItem("notemax:opened", "1");
-      } catch {
-        // Storage is blocked; the app says so once it starts.
-      }
       root.dataset.start = "app";
       history.replaceState(null, "", "/app/");
       window.scrollTo(0, 0);

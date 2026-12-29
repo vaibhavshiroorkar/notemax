@@ -47,8 +47,6 @@ In the app:
   Downloads saves a page or everything; that section only sets the format.
 - Get the app says the Android app "Gets each new version on its own". It
   says when one is out, and the person installs it (`updates.ts`).
-- Add subtopic at the end of a chapter keeps the focus on the button. Typing
-  a title is lost, and each Space or Enter adds another empty subtopic.
 
 ## Open
 

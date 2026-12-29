@@ -19,7 +19,7 @@ export function HelpSection({ app }: SettingsContext) {
         <a href={`${SITE}/help/`} target="_blank" rel="noopener">
           Read the guide
         </a>
-        {/* "?landing" because "/" opens the app in a browser that has used it (public/boot.js). */}
+        {/* "?landing" because "/" opens the app in an installed web app (public/boot.js). */}
         <a href={`${SITE}/?landing`} target="_blank" rel="noopener">
           Notemax home page
         </a>
