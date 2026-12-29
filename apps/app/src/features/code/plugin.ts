@@ -11,9 +11,18 @@ async function codeFile(id: string, workspace: string) {
 export const codePlugin: Plugin = {
   id: "code",
   name: "Code pages",
-  description: "Pages of code with highlighting: Python, JavaScript, TypeScript and SQL run right here, with their output below",
+  description: "Pages of code, and code blocks in notes: Python, JavaScript, TypeScript, SQL, C++ and Java run right here, with their output below",
   kinds: [{ kind: "code", label: "New code page", icon: "code", other: true }],
   pageViews: [{ kind: "code", component: CodePane }],
+  slashItems: LANGUAGES.map(({ value, label, extension }) => ({
+    title: label,
+    hint: `\`\`\`${value}`,
+    description: "Code that runs in the note",
+    icon: "code" as const,
+    group: "Code",
+    keywords: [value, extension, "code", "run"],
+    apply: (chain) => chain.setCodeBlock({ language: value }),
+  })),
   // A format's extension is fixed, so each language has its own.
   exporters: LANGUAGES.map(({ label, extension }) => ({
     id: `code-${extension}`,

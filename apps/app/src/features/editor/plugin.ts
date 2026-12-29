@@ -1,7 +1,7 @@
 import { TaskItem, TaskList } from "@tiptap/extension-list";
 import { isDesktop } from "@/platform/platform";
 import type { AppContext, Plugin } from "@/plugins/types";
-import { CodeBlock } from "./codeBlock";
+import { CodeBlock, RunCode } from "./codeBlock";
 import { CopyAllButton, copyAll } from "./copyAll";
 import { duplicate } from "./duplicate";
 import { EditorSection } from "./EditorSection";
@@ -69,6 +69,7 @@ export const notesPlugin: Plugin = {
     { title: "To-do list", keys: "Mod+Shift+9" },
     { title: "Quote", keys: "Mod+Shift+B" },
     { title: "Code block", keys: "Mod+Alt+C" },
+    { title: "Run the code block the cursor is in", keys: "Mod+Enter" },
     { title: "Line break inside a block", keys: "Shift+Enter" },
     { title: "Indent a paragraph, or nest a list item", keys: "Tab" },
     { title: "Outdent it again", keys: "Shift+Tab" },
@@ -77,8 +78,8 @@ export const notesPlugin: Plugin = {
     { title: "Paste as plain text", keys: "Mod+Shift+V" },
     { title: "The browser's own menu, with spelling suggestions", keys: "Shift+Right click" },
   ],
-  contentExtensions: () => [TaskList, TaskItem.configure({ nested: true }), CodeBlock, Indent, LineSpacing, ListMarker],
-  editorExtensions: () => [ParenthesisList, ShortcutUndo, WordPaste, JoinLists, MoveBlock],
+  contentExtensions: ({ noteId }) => [TaskList, TaskItem.configure({ nested: true }), CodeBlock.configure({ page: noteId }), Indent, LineSpacing, ListMarker],
+  editorExtensions: () => [ParenthesisList, ShortcutUndo, WordPaste, JoinLists, MoveBlock, RunCode],
   kinds: [{ kind: "note", label: "New note", icon: "note" }],
   pageViews: [{ kind: "note", component: NotePane }],
   pageCorner: [{ id: "notes.copy-all", kinds: ["note"], component: CopyAllButton }],

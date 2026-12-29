@@ -5,66 +5,21 @@ import { PageHeader } from "@/plugins/PageHeader";
 import type { PageProps } from "@/plugins/types";
 import { Icon } from "@/ui/Icon";
 import { LANGUAGES, languageOf, type Language } from "./languages";
-import { readsInput, run, type Line, type Run } from "./run";
+import { CodeOutput } from "./CodeOutput";
+import { readsInput } from "./run";
+import { useRun } from "./useRun";
 import "./code.css";
 import { Loading } from "@/ui/Spinner";
 
 // CodeMirror and its languages load with the first code page, not with the app.
 const CodeEditor = lazy(() => import("./CodeEditor").then((m) => ({ default: m.CodeEditor })));
 
-function Output({ lines }: { lines: Line[] }) {
-  return (
-    <div className="code-output" aria-label="Output" aria-live="polite">
-      {lines.map((line, i) =>
-        line.kind === "progress" ? (
-          <div key={i} className="code-progress">
-            <span className="code-info">
-              {line.label}: {Math.round(line.done / 1048576)} of {Math.round(line.total / 1048576)} MB, kept for next time
-            </span>
-            <progress value={line.done} max={line.total || 1} />
-          </div>
-        ) : line.kind === "table" ? (
-          <div key={i} className="code-table-wrap">
-            <table className="code-table">
-              <thead>
-                <tr>
-                  {line.columns.map((column, c) => (
-                    <th key={c}>{column}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {line.rows.map((row, r) => (
-                  <tr key={r}>
-                    {row.map((cell, c) => (
-                      <td key={c} data-null={cell === null || undefined}>
-                        {cell === null ? "NULL" : String(cell)}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <span className="code-info">
-              {line.rows.length} {line.rows.length === 1 ? "row" : "rows"}
-            </span>
-          </div>
-        ) : (
-          <pre key={i} className={`code-line code-${line.kind}`}>
-            {line.text}
-          </pre>
-        ),
-      )}
-    </div>
-  );
-}
-
 /** A page of code with a Run button. The code syncs like a note; what it printed stays on this device. */
 export function CodePane({ node, app, workspaceDoc, onStatus, onReady }: PageProps) {
   const { local, status, openError } = useLocalDoc(node.id);
   const [language, setLanguage] = useState<Language>("python");
-  const [lines, setLines] = useState<Line[]>([]);
-  const [running, setRunning] = useState<Run | null>(null);
+  const code = useRun();
+  const { lines, running } = code;
   const [stdin, setStdin] = useState("");
   const [showInput, setShowInput] = useState(false);
   useEffect(() => onStatus(status), [status, onStatus]);
@@ -87,17 +42,7 @@ export function CodePane({ node, app, workspaceDoc, onStatus, onReady }: PagePro
   }, [local, onReady, workspaceDoc, node.id]);
 
   const start = (reset = false) => {
-    if (running || !local) return;
-    setLines([]);
-    const begun = performance.now();
-    // A newer download bar takes the place of the last, so the output shows one.
-    const add = (line: Line) => setLines((all) => (line.kind === "progress" && all.at(-1)?.kind === "progress" ? [...all.slice(0, -1), line] : [...all, line]));
-    const current = run(language, local.doc.getText("code").toString(), add, { stdin, page: `${app.workspace}:${node.id}`, reset });
-    setRunning(current);
-    void current.done.then(() => {
-      setRunning(null);
-      setLines((all) => [...all, { kind: "info", text: `Done in ${Math.round(performance.now() - begun)} ms.` }]);
-    });
+    if (local) code.start(language, local.doc.getText("code").toString(), { stdin, page: `${app.workspace}:${node.id}`, reset });
   };
 
   if (openError) return <p className="error">Could not open this page: {openError}</p>;
@@ -146,7 +91,7 @@ export function CodePane({ node, app, workspaceDoc, onStatus, onReady }: PagePro
           </button>
         )}
         {lines.length > 0 && !running && (
-          <button className="link-button" onClick={() => setLines([])}>
+          <button className="link-button" onClick={code.clear}>
             Clear output
           </button>
         )}
@@ -173,7 +118,7 @@ export function CodePane({ node, app, workspaceDoc, onStatus, onReady }: PagePro
         </label>
       )}
       {language === "java" && <p className="code-info">Java runs a class with a main method. It has no Input box here.</p>}
-      {lines.length > 0 && <Output lines={lines} />}
+      {lines.length > 0 && <CodeOutput lines={lines} />}
     </div>
   );
 }

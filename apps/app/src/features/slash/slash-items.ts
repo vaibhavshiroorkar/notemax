@@ -31,7 +31,7 @@ function rank(item: SlashItem, q: string): number | null {
 
 // Groups show in this order whichever plugin registered first; others follow.
 // Inside a group, the text blocks above come before what plugins add.
-const GROUPS = ["Basic", "Lists", "Blocks", "Media"];
+const GROUPS = ["Basic", "Lists", "Blocks", "Media", "Code"];
 const groupRank = (item: SlashItem) => {
   const at = GROUPS.indexOf(item.group ?? "");
   return (at < 0 ? GROUPS.length : at) * 2 + (BLOCK_ITEMS.includes(item) ? 0 : 1);
@@ -48,6 +48,6 @@ export function filterSlashItems(items: SlashItem[], query: string): SlashItem[]
   return items
     .map((item, i) => ({ item, i, score: rank(item, q) }))
     .filter((entry) => entry.score !== null)
-    .sort((a, b) => a.score! - b.score! || a.i - b.i)
+    .sort((a, b) => a.score! - b.score! || groupRank(a.item) - groupRank(b.item) || a.i - b.i)
     .map((entry) => entry.item);
 }

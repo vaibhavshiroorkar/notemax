@@ -23,6 +23,7 @@ What may sit inside what is one rule in `packages/core/src/workspace.ts` (`holds
 ## Writing
 
 - Headings, lists, to-dos, quotes, code blocks with colors, dividers, pictures and videos. Type `/` for blocks, or use Markdown shortcuts.
+- Python, JavaScript, TypeScript, SQL, C++ and Java blocks run in the note: `/python` and so on, then Run or Ctrl+Enter. The output stays out of the note.
 - A Format section in the right sidebar: style, font, size, bold and the rest, colors, highlight, alignment, spacing and lists. Pasting from Word or Google Docs keeps the formatting.
 - `[[Links]]` by page id, so renames never break them. Backlinks and unlinked mentions in the right sidebar.
 - Find and replace in a note: Ctrl+F, Ctrl+H, or the button in the right sidebar's tools.

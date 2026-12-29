@@ -2,6 +2,13 @@
 
 Each release is tagged in git as `vX.Y.Z`.
 
+## Unreleased
+
+- Code blocks in notes now run. Type `/python`, `/javascript`, `/typescript`, `/sql`, `/c++` or `/java`, then press Run or Ctrl+Enter. The output shows under the block and is not saved in the note. Blocks you already have in these languages get Run too.
+- Python blocks share their variables, also between notes, until Notemax closes or you press Stop. The SQL blocks of a note share one database, and Run from empty starts it over.
+- Fixed: several lines put into a code block at once, as phone keyboards and dictation can do, lost every line but the first.
+- Fixed: code still running when its page closes now stops. Python, SQL and C++ also start again after failing to load, as they do offline.
+
 ## 0.125.0 (2026-12-29)
 
 - Delete any workspace, the first one included. Before, the first one had no Delete. If it is the only workspace, a new, empty one takes its place. A loaded font file stays.

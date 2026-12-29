@@ -43,4 +43,20 @@ export const LANGUAGES: LanguageInfo[] = [
 ];
 
 export const languageOf = (value: unknown): Language => (LANGUAGES.some((l) => l.value === value) ? (value as Language) : "python");
+// Other names a code block in a note can carry, from ``` in Markdown.
+const SHORT_NAMES = new Map<string, Language>([
+  ["py", "python"],
+  ["python3", "python"],
+  ["js", "javascript"],
+  ["ts", "typescript"],
+  ["c++", "cpp"],
+  ["sqlite", "sql"],
+]);
+
+/** The language a code block's name stands for, or null when it cannot run. */
+export function runnable(name: string): Language | null {
+  const lower = name.toLowerCase();
+  return LANGUAGES.find((l) => l.value === lower)?.value ?? SHORT_NAMES.get(lower) ?? null;
+}
+
 export const infoOf = (value: Language) => LANGUAGES.find((l) => l.value === value)!;

@@ -55,7 +55,7 @@ page and the Google refresh token.
   windows, since all of them load the built `index.html`. Status: in place
   (**verified** by reading the config). `tauri.conf.json` sets `"csp": null`,
   so Tauri adds no policy of its own. The meta tag is the only one.
-- The policy allows `'unsafe-eval'` because code pages run JavaScript with
+- The policy allows `'unsafe-eval'` because code pages and code blocks in notes run JavaScript with
   `new Function` in a worker. That weakens it for injected code that already
   runs, but it does not let injected HTML start a script. **Assumed**:
   checked by reasoning about CSP rules, not by an attack test.

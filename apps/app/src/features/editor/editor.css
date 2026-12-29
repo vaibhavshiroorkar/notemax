@@ -110,6 +110,31 @@
   }
 }
 
+/* A block that runs keeps its bar in view, above the code, and its output below. */
+.editor .code-block[data-runs] .code-block-bar {
+  position: static;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 6px 6px 0 12px;
+  font-size: 13px;
+  opacity: 1;
+}
+
+.code-block[data-runs] .code-block-copy {
+  margin-left: auto;
+}
+
+.code-block-result {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 12px 12px;
+}
+
+.editor .code-block-result pre {
+  padding: 0;
+}
+
 /* Highlighted words, in the theme's code colors. */
 .editor .hljs-keyword,
 .editor .hljs-built_in,

@@ -4,7 +4,8 @@
 // SQLite, C++ on Clang and Java on TeaVM's javac, each downloaded once, the
 // first time it runs, and kept by the browser after that.
 
-import type { Language } from "./languages";
+import { infoOf, type Language } from "./languages";
+import { inTurn } from "./turns";
 import { messageOf } from "@/ui/format";
 import { BIG_FILES_FROM } from "@/platform/bigFiles";
 
@@ -178,6 +179,8 @@ export interface RunOptions {
   page: string;
   /** SQL only: start from an empty database. */
   reset?: boolean;
+  /** Called when the code gets its turn, at once unless another run of its language is going. */
+  onStart?: () => void;
 }
 
 /** Whether input() and its kind read the Input box. Java's runtime here has no standard input. */
@@ -189,8 +192,26 @@ async function prepare(language: Language, code: string): Promise<string> {
   return transform(code, { transforms: ["typescript"], disableESTransforms: true }).code;
 }
 
+/** Drops a kept worker, so the next run starts a new one. */
+function discard(worker: Worker) {
+  worker.terminate();
+  if (worker === python) python = null;
+  if (worker === sql) sql = null;
+  if (worker === cpp) cpp = null;
+}
+
 /** Runs code and hands each line of output to `onLine` as it comes. */
 export function run(language: Language, code: string, onLine: (line: Line) => void, options: RunOptions): Run {
+  const begin = () => {
+    options.onStart?.();
+    return runNow(language, code, onLine, options);
+  };
+  // These two get a new worker each time, so they never wait.
+  if (language === "javascript" || language === "typescript") return begin();
+  return inTurn(language, begin, () => onLine({ kind: "info", text: `Waiting for other ${infoOf(language).label} code to finish.` }));
+}
+
+function runNow(language: Language, code: string, onLine: (line: Line) => void, options: RunOptions): Run {
   let finish: () => void = () => {};
   const done = new Promise<void>((resolve) => (finish = resolve));
   if (language === "java") return runJava(code, onLine);
@@ -222,6 +243,8 @@ export function run(language: Language, code: string, onLine: (line: Line) => vo
   };
   worker.onerror = (event) => {
     onLine({ kind: "err", text: event.message || "The code could not run." });
+    // A worker whose runtime failed to load never answers again.
+    discard(worker);
     end();
   };
   prepare(language, code).then(
@@ -235,10 +258,7 @@ export function run(language: Language, code: string, onLine: (line: Line) => vo
 
   return {
     stop() {
-      worker.terminate();
-      if (worker === python) python = null;
-      if (worker === sql) sql = null;
-      if (worker === cpp) cpp = null;
+      discard(worker);
       onLine({ kind: "info", text: "Stopped." });
       end();
     },
