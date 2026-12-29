@@ -8,7 +8,7 @@ export const showingLanding = () => root.dataset.start === "landing";
 
 /**
  * Runs `start` now, or once the visitor opens the app from the landing page.
- * The open links point to "/?app", which also works before this code loads:
+ * The open links point to "/app/", which also works before this code loads:
  * boot.js then opens the app after a normal page load. Here it happens in place.
  */
 export function startWhenOpened(start: () => void): void {
@@ -28,6 +28,7 @@ export function startWhenOpened(start: () => void): void {
         // Storage is blocked; the app says so once it starts.
       }
       root.dataset.start = "app";
+      history.replaceState(null, "", "/app/");
       window.scrollTo(0, 0);
       start();
     });

@@ -10,12 +10,14 @@
 // links with a hash or query (shared pages, workspace invites, sign-in
 // returns), anyone who has used Notemax in this browser, and the dev server,
 // so the checks open the app. "?landing" shows the landing page anyway and
-// "?app" opens the app; both are taken off the address afterwards.
+// "?app" opens the app; both are taken off the address afterwards. /app/ is
+// the same page as "/" (vite.config.ts copies it) and always opens the app.
 (function () {
   var root = document.documentElement;
   var search = location.search;
   var forced = search === "?landing" ? "landing" : search === "?app" ? "app" : "";
-  if (forced) history.replaceState(null, "", location.pathname + location.hash);
+  if (!forced && /^\/app\/?$/.test(location.pathname)) forced = "app";
+  if (search === "?landing" || search === "?app") history.replaceState(null, "", location.pathname + location.hash);
 
   function usedHere() {
     try {

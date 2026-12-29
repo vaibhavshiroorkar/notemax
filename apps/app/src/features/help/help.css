@@ -1,3 +1,14 @@
+.help-site {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 0 0 12px;
+}
+
+.help-site a {
+  color: var(--accent);
+}
+
 .help-search {
   margin-bottom: 12px;
 }

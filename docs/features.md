@@ -95,6 +95,11 @@ What may sit inside what is one rule in `packages/core/src/workspace.ts` (`holds
 - Change any shortcut, switch features off, or add [plugins](plugins.md).
 - Settings follow you to every device with sync.
 
+## Help
+
+- Settings, Help answers common questions and searches them. It links to the guide and the home page.
+- The guide at `/help/` on the website is one page of short answers (`apps/app/help/index.html`).
+
 ## Apps
 
 - The website installs as an app and works offline. On a weak connection it opens from the copy it keeps after 1.5 seconds, instead of waiting on the network.

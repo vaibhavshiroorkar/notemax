@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { cpSync, createReadStream, existsSync, readFileSync, statSync } from "node:fs";
+import { cpSync, createReadStream, mkdirSync, existsSync, readFileSync, statSync } from "node:fs";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
@@ -33,35 +33,60 @@ function excalidrawFonts(): Plugin {
   };
 }
 
+// The app's own address, /app/. The same file as "/", so both start the same
+// app over the same saved notes; old links to "/" keep working.
+function appAddress(): Plugin {
+  return {
+    name: "notemax-app-address",
+    apply: "build",
+    writeBundle(options) {
+      const dir = options.dir ?? fromHere("dist");
+      mkdirSync(join(dir, "app"), { recursive: true });
+      cpSync(join(dir, "index.html"), join(dir, "app", "index.html"));
+    },
+  };
+}
+
 // The web app works offline: after one visit, a service worker keeps every
 // built file and serves the app from that copy when there is no network. The
 // worker is written here because only the build knows the file names.
 function serviceWorker(): Plugin {
+  let kept: string[] = [];
   return {
     name: "notemax-service-worker",
     apply: "build",
-    generateBundle(_options, bundle) {
-      // Only what the main page loads at start, so a phone's first visit stays small.
-      // Boards and other parts that load later are kept the first time they are used.
-      const files = new Set<string>();
-      const add = (name: string) => {
-        const item = bundle[name];
-        if (!item || files.has(name)) return;
-        files.add(name);
-        if (item.type !== "chunk") return;
-        item.imports.forEach(add);
-        item.viteMetadata?.importedCss.forEach((css) => files.add(css));
-      };
-      for (const [name, item] of Object.entries(bundle)) if (item.type === "chunk" && item.isEntry && item.name === "main") add(name);
-      if (!files.size) this.error("service worker: the main entry was not found");
-      // Any changed file makes a new version, so phones drop what they kept of the old one.
-      // boot.js comes from public/ with no hash in its name, so its content counts instead.
-      const boot = readFileSync(fromHere("public/boot.js"), "utf8");
-      const version = createHash("sha256").update(Object.keys(bundle).sort().join(" ")).update(boot).digest("hex").slice(0, 12);
-      const source = readFileSync(fromHere("src/platform/sw.js"), "utf8")
-        .replace("__VERSION__", version)
-        .replace("__FILES__", JSON.stringify(["/", "/boot.js", ...[...files].sort().map((name) => `/${name}`)]));
-      this.emitFile({ type: "asset", fileName: "sw.js", source });
+    generateBundle: {
+      // Last, because Vite first drops the empty scripts of stylesheets that two pages share.
+      order: "post",
+      handler(_options, bundle) {
+        // Only what the main page loads at start, so a phone's first visit stays small.
+        // Boards and other parts that load later are kept the first time they are used.
+        const files = new Set<string>();
+        const add = (name: string) => {
+          const item = bundle[name];
+          if (!item || files.has(name)) return;
+          files.add(name);
+          if (item.type !== "chunk") return;
+          item.imports.forEach(add);
+          item.viteMetadata?.importedCss.forEach((css) => files.add(css));
+        };
+        for (const [name, item] of Object.entries(bundle)) if (item.type === "chunk" && item.isEntry && item.name === "main") add(name);
+        if (!files.size) this.error("service worker: the main entry was not found");
+        // Any changed file makes a new version, so phones drop what they kept of the old one.
+        // boot.js comes from public/ with no hash in its name, so its content counts instead.
+        const boot = readFileSync(fromHere("public/boot.js"), "utf8");
+        const version = createHash("sha256").update(Object.keys(bundle).sort().join(" ")).update(boot).digest("hex").slice(0, 12);
+        kept = [...files].sort();
+        const source = readFileSync(fromHere("src/platform/sw.js"), "utf8")
+          .replace("__VERSION__", version)
+          .replace("__FILES__", JSON.stringify(["/", "/boot.js", ...kept.map((name) => `/${name}`)]));
+        this.emitFile({ type: "asset", fileName: "sw.js", source });
+      },
+    },
+    // One missing file fails the worker's whole install, and browsers would then stay on the old version for good.
+    writeBundle(options) {
+      const missing = kept.filter((name) => !existsSync(join(options.dir ?? fromHere("dist"), name)));
+      if (missing.length) this.error(`service worker: not in the build: ${missing.join(", ")}`);
     },
   };
 }
@@ -105,7 +130,7 @@ function securityPolicy(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), excalidrawFonts(), serviceWorker(), securityPolicy()],
+  plugins: [react(), excalidrawFonts(), serviceWorker(), securityPolicy(), appAddress()],
   // "@/ui/Icon" instead of "../../ui/Icon", so files can move between folders freely.
   resolve: { alias: { "@": fromHere("src") } },
   // Tauri expects a fixed port, so fail instead of silently picking another one.
@@ -117,7 +142,8 @@ export default defineConfig({
   build: {
     rolldownOptions: {
       // The capture window gets its own small page, so it never waits for the editor to load.
-      input: { main: fromHere("index.html"), capture: fromHere("capture.html") },
+      // The help guide is plain HTML at /help/, readable without the app.
+      input: { main: fromHere("index.html"), capture: fromHere("capture.html"), help: fromHere("help/index.html") },
     },
   },
 });

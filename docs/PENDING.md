@@ -28,6 +28,28 @@ Drive, trashed or not (checked 2026-12-19 with the Drive connector).
   folder; when turning sync on finds files it cannot read, say so instead of
   starting a new key.
 
+## Home page and Help wording (found 2026-12-28, by trying each step)
+
+Home page (`apps/app/index.html`):
+
+- "Startup and typing are tested with 5,000 notes": the tests cover listing
+  5,000 notes and one note with 5,000 edits. The README words it better.
+- "Share a whole workspace by email or link, as viewer, editor or admin": a
+  link gives view or edit only. Admin needs an email invitation.
+- "Your notes stay on the device ... until you turn on sync": sharing a page
+  or workspace, or posting, sends it out too.
+- "voice typing": Chrome and Edge only (`features/voice/voice.ts`).
+
+In the app:
+
+- Settings, Help says backlinks and Versions are in the right sidebar. Both
+  boxes are off until turned on under Sections. It also says Settings,
+  Downloads saves a page or everything; that section only sets the format.
+- Get the app says the Android app "Gets each new version on its own". It
+  says when one is out, and the person installs it (`updates.ts`).
+- Add subtopic at the end of a chapter keeps the focus on the button. Typing
+  a title is lost, and each Space or Enter adds another empty subtopic.
+
 ## Open
 
 - **TeaVM upstream.** teavm.org now serves a different `compiler.wasm` than the
