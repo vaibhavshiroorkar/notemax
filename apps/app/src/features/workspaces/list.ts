@@ -10,6 +10,7 @@ import {
   readTree,
   readWorkspaces,
   removeWorkspace,
+  restoreWorkspace,
   renameWorkspace,
   scopedId,
   setWorkspaceColor,
@@ -41,6 +42,8 @@ export function openList(): Promise<LocalDoc> {
       const refresh = () => {
         const list = readWorkspaces(local.doc);
         workspaceList.set(list);
+        // Standing in for an empty list, it is in use again. Left marked, its new pages would be erased once another workspace came.
+        if (list.length === 1 && isRemoved(local.doc, list[0].id)) restoreWorkspace(local.doc, list[0].id);
         // Another window or device deleted the one shown here. One that is only
         // missing stays: a device that keeps no pages starts with an empty list.
         const shown = workspaceNow();

@@ -1,9 +1,10 @@
 import * as Y from "yjs";
+import { isAssetDocId, isFont, loadAsset } from "./assets";
 import { open, seal } from "./crypt";
 import { isHistoryDocId } from "./history";
 import type { DocStore } from "./store";
 import { WORKSPACE_DOC_ID } from "./workspace";
-import { splitScoped } from "./workspaces";
+import { WORKSPACES_DOC_ID, removedWorkspaces, splitScoped } from "./workspaces";
 
 // Sync through a folder of files that every device can read, like a folder in
 // the user's Google Drive. Each device writes only its own files: one per doc,
@@ -42,6 +43,8 @@ export interface SyncState {
    * newest file of each device. They come down when asked for, with fetch.
    */
   waiting?: Record<string, RemoteEntry[]>;
+  /** Deleted workspaces whose pages were erased here. One that is no longer deleted has to be read again. */
+  erased?: string[];
 }
 
 export type SyncStatus =
@@ -72,6 +75,11 @@ export interface SyncEngineOptions {
    * nor downloads them, so edits to pages go out without waiting behind them.
    */
   isLater?(docId: string): boolean;
+  /**
+   * The pages of a workspace deleted on any device are about to be erased from
+   * this one, so open copies must stop saving. Without this nothing is erased.
+   */
+  onErase?(workspace: string): void;
 }
 
 export interface SyncEngine {
@@ -123,6 +131,15 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
   const edited = new Set<string>();
   let status: SyncStatus = { state: "idle", lastSynced: null };
   let running: Promise<void> = Promise.resolve();
+  // Whether the list of workspaces, or a page of a deleted one, may have changed since the last look.
+  let unsettled = true;
+  const isErased = (docId: string) => {
+    const { workspace } = splitScoped(docId);
+    return workspace !== null && !!state.erased?.includes(workspace);
+  };
+  const noteChange = (docId: string) => {
+    if (docId === WORKSPACES_DOC_ID || isErased(docId)) unsettled = true;
+  };
 
   const setStatus = (next: SyncStatus) => {
     status = next;
@@ -138,6 +155,57 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
   async function localUpdate(docId: string): Promise<Uint8Array | null> {
     const { updates } = await store.load(docId);
     return updates.length ? Y.mergeUpdates(updates) : null;
+  }
+
+  /** Whether a doc is a loaded font, which outlives the workspace it is stored with. */
+  async function isFontDoc(stored: string): Promise<boolean> {
+    if (!isAssetDocId(stored)) return false;
+    const asset = await loadAsset(store, stored.slice(stored.indexOf(":") + 1));
+    return !!asset && isFont(asset);
+  }
+
+  /**
+   * Erases what this device has of deleted workspaces, and marks its files of
+   * them to be removed from the remote. True when there is something to send
+   * or to read again.
+   */
+  async function settleDeleted(): Promise<boolean> {
+    if (!options.onErase || !unsettled) return false;
+    unsettled = false;
+    try {
+      const list = new Y.Doc();
+      const saved = await localUpdate(WORKSPACES_DOC_ID);
+      if (saved) Y.applyUpdate(list, saved);
+      const removed = removedWorkspaces(list);
+      list.destroy();
+      const back = (state.erased ?? []).some((id) => !removed.includes(id));
+      if (!removed.length && !back) return false;
+
+      const gone = new Set<string | null>(removed);
+      const isGone = (docId: string) => gone.has(splitScoped(docId).workspace);
+      const fonts = new Set<string>();
+      const stored: string[] = [];
+      for (const docId of (await store.list()).filter(isGone)) {
+        if (await isFontDoc(docId)) fonts.add(docId);
+        else stored.push(docId);
+      }
+      const sent = ((await remote.listMine?.()) ?? []).filter((docId) => isGone(docId) && !fonts.has(docId));
+      for (const id of new Set(stored.map((docId) => splitScoped(docId).workspace!))) options.onErase(id);
+      // Saved before anything is erased, so a stop part way still removes the files next time.
+      // Pages of a workspace that came back may have been read, and erased, before the list said so: read all again.
+      save({
+        ...state,
+        cursor: back ? null : state.cursor,
+        dirty: [...new Set([...state.dirty, ...stored, ...sent])],
+        waiting: Object.fromEntries(Object.entries(state.waiting ?? {}).filter(([docId]) => !isGone(docId))),
+        erased: removed,
+      });
+      for (const docId of stored) await store.remove(docId);
+      return back || stored.length > 0 || sent.length > 0;
+    } catch (err) {
+      unsettled = true;
+      throw err;
+    }
   }
 
   /**
@@ -159,6 +227,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     const noted: RemoteEntry[] = [];
     for (const entry of entries) {
       if (entry.device === device && !fromStart) continue;
+      noteChange(entry.docId);
       if (isLater(entry.docId)) noted.push(entry);
       else byDoc.set(entry.docId, [...(byDoc.get(entry.docId) ?? []), entry]);
     }
@@ -218,7 +287,8 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
   }
 
   async function push(count: Counter, later: boolean) {
-    const dirty = state.dirty.filter((docId) => later || !isLater(docId));
+    // Removing a deleted workspace's versions is quick, so it does not wait like sending them.
+    const dirty = state.dirty.filter((docId) => later || !isLater(docId) || isErased(docId));
     count.add(dirty.length);
     await inParallel(dirty, async (docId) => {
       // This device's file replaces its last one, so it must hold all that one did,
@@ -250,9 +320,27 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     };
   };
 
+  /** One read of what is new and one send of what is waiting. */
+  async function exchange(count: Counter, later: boolean) {
+    const wasDirty = new Set(state.dirty);
+    if (state.cursor === null) {
+      // From nothing, this device's own files must come back before it
+      // sends: a store that lost a page would otherwise erase its file.
+      await pull(wasDirty, count);
+      await push(count, later);
+      return;
+    }
+    // Both mostly wait on the network, so an edit goes out without
+    // waiting for the read, and a failed read does not hold it back.
+    const results = await Promise.allSettled([pull(wasDirty, count), push(count, later)]);
+    const failed = results.find((result) => result.status === "rejected");
+    if (failed) throw failed.reason;
+  }
+
   return {
     markDirty(docId) {
       edited.add(docId);
+      noteChange(docId);
       if (!state.dirty.includes(docId)) save({ ...state, dirty: [...state.dirty, docId] });
     },
     async markAllDirty() {
@@ -271,19 +359,11 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
         setStatus({ state: "syncing", lastSynced: status.lastSynced });
         try {
           const count = counter();
-          const wasDirty = new Set(state.dirty);
-          if (state.cursor === null) {
-            // From nothing, this device's own files must come back before it
-            // sends: a store that lost a page would otherwise erase its file.
-            await pull(wasDirty, count);
-            await push(count, later);
-          } else {
-            // Both mostly wait on the network, so an edit goes out without
-            // waiting for the read, and a failed read does not hold it back.
-            const results = await Promise.allSettled([pull(wasDirty, count), push(count, later)]);
-            const failed = results.find((result) => result.status === "rejected");
-            if (failed) throw failed.reason;
-          }
+          // Before sending, so nothing of a deleted workspace goes out.
+          await settleDeleted();
+          await exchange(count, later);
+          // Again for what the read said.
+          if (await settleDeleted()) await exchange(count, later);
           setStatus({ state: "idle", lastSynced: Date.now() });
         } catch (err) {
           setStatus({ state: "error", lastSynced: status.lastSynced, message: err instanceof Error ? err.message : String(err) });

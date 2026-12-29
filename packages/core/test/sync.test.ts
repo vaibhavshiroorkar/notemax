@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
-import { createMemoryStore, createSqlStore, createSyncEngine, newKey, openIdbStore, openLocalDoc, unlockKey, type DocStore, type RemoteEntry, type SyncRemote, type SyncState, type SyncStatus } from "../src";
+import { addWorkspace, assetDocId, createMemoryStore, createSqlStore, createSyncEngine, newKey, openIdbStore, openLocalDoc, removeWorkspace, restoreWorkspace, saveAsset, scopedStore, unlockKey, type DocStore, type RemoteEntry, type SyncRemote, type SyncState, type SyncStatus } from "../src";
 import { memorySqlDatabase } from "./node-sqlite";
 
 // Few rounds, so the tests run fast. The app uses the real number.
@@ -68,12 +68,13 @@ class FakeDrive {
 
 const isLater = (docId: string) => docId.startsWith("history:");
 
-async function device(name: string, drive: FakeDrive, key: CryptoKey, store: DocStore, start: SyncState = { cursor: null, dirty: [] }, later: (docId: string) => boolean = isLater) {
+async function device(name: string, drive: FakeDrive, key: CryptoKey, store: DocStore, start: SyncState = { cursor: null, dirty: [] }, later: (docId: string) => boolean = isLater, erases = true) {
   let state: SyncState = start;
   const received: string[] = [];
   const updates: Uint8Array[] = [];
   const statuses: SyncStatus[] = [];
   const conflicts: { docId: string; mine: Uint8Array; theirs: Uint8Array }[] = [];
+  const erased: string[] = [];
   const engine = createSyncEngine({
     store,
     remote: drive.as(name),
@@ -88,6 +89,7 @@ async function device(name: string, drive: FakeDrive, key: CryptoKey, store: Doc
     onStatus: (status) => statuses.push(status),
     onConflict: (docId, mine, theirs) => conflicts.push({ docId, mine, theirs }),
     isLater: later,
+    onErase: erases ? (workspace) => erased.push(workspace) : undefined,
   });
   /** Types into a note the way the app does: through a local doc that saves to the store. */
   const type = async (docId: string, text: string) => {
@@ -102,7 +104,14 @@ async function device(name: string, drive: FakeDrive, key: CryptoKey, store: Doc
     await local.close();
     return text;
   };
-  return { engine, type, read, received, updates, statuses, conflicts, store, state: () => state };
+  /** Changes the list of workspaces, as the app does. */
+  const list = async (edit: (doc: Y.Doc) => void) => {
+    const local = await openLocalDoc(store, "workspaces", { batchMs: 0 });
+    edit(local.doc);
+    await local.close();
+    engine.markDirty("workspaces");
+  };
+  return { engine, type, read, list, erased, received, updates, statuses, conflicts, store, state: () => state };
 }
 
 describe.each([
@@ -522,6 +531,127 @@ describe.each([
     expect(b.state().waiting?.["history:note"]).toHaveLength(1);
     await b.engine.fetch("history:note");
     expect(await b.read("history:note")).toBe("v1 v2");
+  });
+
+  describe("a deleted workspace", () => {
+    /** Two devices with a page and a version in "work", a page in main, and both devices' files of each in the folder. */
+    const shared = async () => {
+      const both = await setup();
+      const { a, b } = both;
+      await a.list((doc) => addWorkspace(doc, "Work", "", "work"));
+      await a.type("ws:work:p1", "one");
+      await a.type("ws:work:history:p1", "older");
+      await a.type("home", "stays");
+      await a.engine.sync({ later: true });
+      await b.engine.sync();
+      await b.type("ws:work:p1", " two");
+      await b.type("ws:work:history:p1", "mine");
+      await b.type("home", " here");
+      await b.engine.sync({ later: true });
+      await a.engine.sync();
+      return both;
+    };
+    const remove = async (at: Awaited<ReturnType<typeof device>>, id: string) => {
+      for (const docId of await at.store.list()) if (docId.startsWith(`ws:${id}:`)) {
+        await at.store.remove(docId);
+        at.engine.markDirty(docId);
+      }
+      await at.list((doc) => removeWorkspace(doc, id));
+      await at.engine.sync({ later: true });
+    };
+    const inWork = (ids: Iterable<string>) => [...ids].filter((id) => id.startsWith("ws:work:"));
+
+    it("is erased on the other devices, with the files each of them sent", async () => {
+      const { drive, a, b } = await shared();
+      await remove(a, "work");
+      expect(inWork(drive.files.keys())).not.toEqual([]);
+      await b.engine.sync();
+      expect(b.erased).toEqual(["work"]);
+      expect(inWork(await b.store.list())).toEqual([]);
+      expect(inWork(drive.files.keys())).toEqual([]);
+      expect(inWork(Object.keys(b.state().waiting ?? {}))).toEqual([]);
+      expect(await b.read("home")).toBe("stays here");
+      expect(drive.files.has("home@phone")).toBe(true);
+    });
+
+    it("does not come back from an edit saved late", async () => {
+      const { drive, a, b } = await shared();
+      await remove(a, "work");
+      await b.engine.sync();
+      await b.type("ws:work:p1", "late");
+      await b.engine.sync();
+      expect(inWork(await b.store.list())).toEqual([]);
+      expect(inWork(drive.files.keys())).toEqual([]);
+    });
+
+    it("is erased at the next start when the app closed part way", async () => {
+      const { drive, key, a, b } = await shared();
+      await remove(a, "work");
+      await b.engine.sync();
+      const late = await openLocalDoc(b.store, "ws:work:p1", { batchMs: 0 });
+      late.doc.getText("body").insert(0, "left over");
+      await late.close();
+      const again = await device("phone", drive, key, b.store, b.state());
+      await again.engine.sync();
+      expect(inWork(await b.store.list())).toEqual([]);
+    });
+
+    it("comes back whole when it is restored, even if its pages arrive before the list", async () => {
+      const { drive, a, b } = await shared();
+      await remove(a, "work");
+      await b.engine.sync();
+      // The page lands first, and the other device looks right then, while its list still says deleted.
+      drive.duringWrite = async (docId) => {
+        if (docId !== "workspaces") return;
+        while (!drive.files.has("ws:work:p1@laptop")) await new Promise((r) => setTimeout(r, 1));
+        await b.engine.sync();
+      };
+      await a.list((doc) => restoreWorkspace(doc, "work"));
+      await a.type("ws:work:p1", "restored");
+      await a.engine.sync();
+      expect(inWork(await b.store.list())).toEqual([]);
+      drive.duringWrite = null;
+      await b.engine.sync();
+      expect(await b.read("ws:work:p1")).toContain("restored");
+    });
+
+    it("keeps the first workspace while it stands in for an empty list", async () => {
+      const { a, b } = await setup();
+      await b.type("home", "kept");
+      await b.engine.sync();
+      await a.list((doc) => removeWorkspace(doc, "main"));
+      await a.engine.sync();
+      await b.engine.sync();
+      expect(await b.read("home")).toBe("kept");
+    });
+
+    it("leaves a loaded font, which is stored like the first workspace's pictures", async () => {
+      const { drive, a, b } = await shared();
+      const bytes = new Uint8Array([1, 2, 3]);
+      const font = assetDocId(await saveAsset(b.store, { bytes, type: "application/octet-stream", name: "Mine.TTF" }));
+      const picture = assetDocId(await saveAsset(b.store, { bytes: new Uint8Array([4]), type: "image/png", name: "a.png" }));
+      b.engine.markDirty(font);
+      b.engine.markDirty(picture);
+      await b.engine.sync();
+      await a.list((doc) => removeWorkspace(doc, "main"));
+      await a.engine.sync();
+      await b.engine.sync();
+      const left = await b.store.list();
+      expect(left).toContain(font);
+      expect(left).not.toContain(picture);
+      expect(left).not.toContain("home");
+      expect(await scopedStore(b.store, "work").list()).toContain("p1");
+      expect(drive.files.has(`${font}@phone`)).toBe(true);
+      expect(drive.files.has(`${picture}@phone`)).toBe(false);
+    });
+
+    it("is left alone by an engine that was not told to erase", async () => {
+      const { drive, key, a, b } = await shared();
+      await remove(a, "work");
+      const joining = await device("phone", drive, key, b.store, b.state(), isLater, false);
+      await joining.engine.sync();
+      expect(inWork(await b.store.list())).not.toEqual([]);
+    });
   });
 });
 

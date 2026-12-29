@@ -36,12 +36,12 @@ export async function restoreFromFile(file: File): Promise<number> {
   if ((await onlyStarter()) && !(await writtenStarter(raw)).length) {
     for (const docId of await raw.list()) if (splitScoped(docId).workspace !== null) await raw.remove(docId);
   }
-  const count = await restoreBackup(await getSharedStore(), bytes);
+  // Before the pages: sync erases what comes in for a workspace still marked deleted.
   await relist(docs);
-  return count;
+  return restoreBackup(await getSharedStore(), bytes);
 }
 
-/** Puts workspaces deleted since the backup back on the list, or their restored pages would stay hidden. */
+/** Puts workspaces deleted since the backup back on the list, or their restored pages would be erased again. */
 async function relist(docs: ReadonlyMap<string, Uint8Array>) {
   const then = new Y.Doc();
   const saved = docs.get(WORKSPACES_DOC_ID);

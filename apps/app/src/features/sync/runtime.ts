@@ -27,6 +27,7 @@ import {
 } from "@notemax/core";
 import * as Y from "yjs";
 import { starterSeeds } from "@/features/editor/welcome";
+import { discardDocs } from "@/data/docCache";
 import { markTemporary } from "@/features/temporary/temporary";
 import { deviceId } from "@/platform/device";
 import { WORKSPACES_CHANNEL, docChannelFor, eraseDiskStore, getRawStore, keepOnDisk, memoryOnly, onLocalWrite, otherTabsOpen, setMemoryFill } from "@/platform/platform";
@@ -92,6 +93,7 @@ function loadState(): SyncState {
       cursor: typeof value.cursor === "string" ? value.cursor : null,
       dirty: Array.isArray(value.dirty) ? value.dirty : [],
       waiting: value.waiting && typeof value.waiting === "object" ? value.waiting : {},
+      erased: Array.isArray(value.erased) ? value.erased : [],
     };
   } catch {
     return { cursor: null, dirty: [] };
@@ -191,6 +193,8 @@ async function runEngine(signal: AbortSignal) {
     onRemoteUpdate: tellOpenPages,
     // A device that keeps no pages has Drive as the only copy of its versions, so they go at once.
     isLater: (stored) => !memoryOnly && isVersions(stored),
+    // Open copies in any window stop first, so none of them writes the workspace back.
+    onErase: (workspace) => discardDocs(workspace, null),
     // Asked in the workspace it belongs to. Elsewhere both edits are kept all the same.
     onConflict(stored, mine, theirs) {
       const { workspace, docId } = splitScoped(stored);
@@ -546,12 +550,21 @@ export async function writtenStarter(store: DocStore): Promise<Written[]> {
   return out;
 }
 
-/** Whether this device has pages in the first workspace, and still lists it. */
-async function usesMain(store: DocStore): Promise<boolean> {
+/** Puts the first workspace back on this device's list. True when it was deleted. */
+async function relistMain(store: DocStore): Promise<boolean> {
   const list = await openLocalDoc(store, WORKSPACES_DOC_ID);
   const removed = isRemoved(list.doc, MAIN_WORKSPACE);
+  restoreWorkspace(list.doc, MAIN_WORKSPACE);
   await list.close();
-  if (removed) return false;
+  return removed;
+}
+
+/**
+ * Whether this device has pages in the first workspace. Deleting it here
+ * erases them, so any that are left count, even when a sync that stopped part
+ * way already brought word that the other devices deleted theirs.
+ */
+async function usesMain(store: DocStore): Promise<boolean> {
   const tree = await openLocalDoc(store, WORKSPACE_DOC_ID);
   const pages = readTree(tree.doc).byId.size;
   await tree.close();
@@ -582,8 +595,12 @@ export async function turnOnSync(passphrase: string): Promise<"started" | "reloa
   setPref(PREFS.state, JSON.stringify({ cursor: null, dirty: [] } satisfies SyncState));
 
   // A new device: take the notes from Drive instead of merging in a second set of starter pages.
-  const adopt = (await folderHasDocs(folder, deviceId())) && (await onlyStarter());
+  const joining = await folderHasDocs(folder, deviceId());
+  const adopt = joining && (await onlyStarter());
   const store = await getRawStore();
+  // The first workspace has the same id everywhere. Deleting this device's own
+  // must not erase the one the other devices keep in Drive.
+  if (joining) await relistMain(store);
   const written = adopt ? await writtenStarter(store) : [];
   const mainInUse = !adopt && (await usesMain(store));
   if (adopt) {
@@ -604,19 +621,19 @@ export async function turnOnSync(passphrase: string): Promise<"started" | "reloa
     },
     onStatus: (status) => syncView.set(status),
     isLater: isVersions,
+    // No onErase: what this device brings is looked after below, before anything may erase it.
   });
   if (!adopt) await first.markAllDirty();
-  await first.sync();
-  if (mainInUse) {
-    // Deleted on the other devices, but this one brings notes of its own in it, which would stay hidden.
-    const list = await openLocalDoc(store, WORKSPACES_DOC_ID);
-    const hidden = isRemoved(list.doc, MAIN_WORKSPACE);
-    restoreWorkspace(list.doc, MAIN_WORKSPACE);
-    await list.close();
-    if (hidden) {
-      first.markDirty(WORKSPACES_DOC_ID);
-      await first.sync();
-    }
+  // Deleted on the other devices, but this one brings notes of its own in it, which would be erased.
+  let relisted = false;
+  try {
+    await first.sync();
+  } finally {
+    if (mainInUse) relisted = await relistMain(store);
+  }
+  if (relisted) {
+    first.markDirty(WORKSPACES_DOC_ID);
+    await first.sync();
   }
   if (written.length) {
     const list = await openLocalDoc(store, WORKSPACES_DOC_ID);

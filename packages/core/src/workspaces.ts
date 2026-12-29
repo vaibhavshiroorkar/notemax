@@ -68,6 +68,12 @@ const listOf = (doc: Y.Doc) => doc.getMap<Y.Map<unknown>>("workspaces");
 /** Whether a workspace was deleted. One this device has not heard of yet, as before the first sync, was not. */
 export const isRemoved = (doc: Y.Doc, id: string) => listOf(doc).get(id)?.get("deleted") === true;
 
+/** Every deleted workspace whose pages are to be erased. A deleted "main" that stands in for an empty list is in use, so it is not one. */
+export function removedWorkspaces(doc: Y.Doc): string[] {
+  const listed = new Set(readWorkspaces(doc).map((w) => w.id));
+  return [...listOf(doc).keys()].filter((id) => isRemoved(doc, id) && !listed.has(id));
+}
+
 /**
  * Every workspace, in the order they were arranged. "main" is there before it
  * was ever named, until it is deleted. It also stands in when nothing else is

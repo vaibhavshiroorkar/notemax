@@ -69,6 +69,7 @@ export {
   removeWorkspace,
   restoreWorkspace,
   isRemoved,
+  removedWorkspaces,
   landingWorkspace,
   renameWorkspace,
   scopedId,

@@ -17,12 +17,16 @@ export interface Asset {
 const PREFIX = "asset:";
 
 export const isAssetId = (id: string) => /^[0-9a-f]{64}$/.test(id);
+export const isAssetDocId = (docId: string) => docId.startsWith(PREFIX);
 export const assetDocId = (id: string) => `${PREFIX}${id}`;
 
 async function sha256(bytes: Uint8Array): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", bytes as Uint8Array<ArrayBuffer>);
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
+
+/** Whether a file is a font someone loaded. Every workspace uses it, though it is stored like the first one's pictures. */
+export const isFont = (asset: Pick<Asset, "type" | "name">) => asset.type.startsWith("font/") || /\.(ttf|otf|woff2?)$/i.test(asset.name);
 
 /** Keeps a file and returns its id. Keeping the same bytes again changes nothing. */
 export async function saveAsset(store: DocStore, asset: Asset): Promise<string> {

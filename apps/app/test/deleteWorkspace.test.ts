@@ -90,4 +90,39 @@ describe("deleting the first workspace", () => {
     expect(readWorkspaces(list.doc).map((w) => w.id)).toContain("main");
     await list.close();
   });
+
+  it("is back on the list before a backup's pages are, so sync does not erase them as they arrive", async () => {
+    const app = await openWindow();
+    await app.createWorkspace("Work");
+    const tree = await openLocalDoc(store, "workspace");
+    tree.doc.getMap("nodes").set("made", 1);
+    await tree.close();
+    const backup = await packBackup(store, { app: "test", made: 1 });
+    await app.deleteWorkspace("main");
+    const { isRemoved } = await import("@notemax/core");
+    const append = store.append;
+    const removedWhenPagesCame: boolean[] = [];
+    store.append = async (docId, update) => {
+      if (docId === "workspace") {
+        const list = await openLocalDoc(store, WORKSPACES_DOC_ID);
+        removedWhenPagesCame.push(isRemoved(list.doc, "main"));
+        await list.close();
+      }
+      await append(docId, update);
+    };
+    const { restoreFromFile } = await import("@/features/backup/backup");
+    await restoreFromFile(new File([backup as Uint8Array<ArrayBuffer>], "b.notemax"));
+    expect(removedWhenPagesCame).toEqual([false]);
+  });
+
+  it("really comes back when it stands in for an empty list, so its new pages are not erased later", async () => {
+    const app = await openWindow();
+    const work = await app.createWorkspace("Work");
+    const local = await app.openList();
+    removeWorkspace(local.doc, "main");
+    removeWorkspace(local.doc, work);
+    const { isRemoved } = await import("@notemax/core");
+    expect(ids(app)).toEqual(["main"]);
+    expect(isRemoved(local.doc, "main")).toBe(false);
+  });
 });
