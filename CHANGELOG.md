@@ -2,7 +2,7 @@
 
 Each release is tagged in git as `vX.Y.Z`.
 
-## Unreleased
+## 0.126.0 (2026-12-29)
 
 - Code blocks in notes now run. Type `/python`, `/javascript`, `/typescript`, `/sql`, `/c++` or `/java`, then press Run or Ctrl+Enter. The output shows under the block and is not saved in the note. Blocks you already have in these languages get Run too.
 - Python blocks share their variables, also between notes, until Notemax closes or you press Stop. The SQL blocks of a note share one database, and Run from empty starts it over.
