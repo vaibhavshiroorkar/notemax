@@ -2,7 +2,7 @@
 
 Each release is tagged in git as `vX.Y.Z`.
 
-## Unreleased
+## 0.125.0 (2026-12-29)
 
 - Delete any workspace, the first one included. Before, the first one had no Delete. If it is the only workspace, a new, empty one takes its place. A loaded font file stays.
 - Deleting a workspace now erases its pages, versions and pictures on your other devices too, with the files they sent to Drive. Before, they only hid it. Each device does this the next time it syncs, also for workspaces you deleted earlier.
